@@ -228,6 +228,11 @@
       .cal-day.heat-day { min-height: 62px; gap: 3px; }
       .cal-day.heat-day .cal-date { font-size: 12px; }
       .cal-day.heat-day .cal-slot.heat { min-height: 22px; padding: 0; }
+      .cal-slot.heat .heat-pct {
+        font-size: 10.5px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .cal-slot.heat.single-slot .heat-pct { font-size: 12px; }
       .mine-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--sub); }
       .mine-legend .swatch {
         display: inline-flex; align-items: center; justify-content: center;
@@ -802,7 +807,9 @@
                 html += '<button type="button" class="cal-slot heat' + singleCls + (selected ? " selected" : "") +
                   '" data-action="heat-cell" data-cand="' + esc(cand.id) + '" data-slotid="' + sd.id +
                   '" style="' + heatStyle(n, total) + '" aria-label="' +
-                  esc(total ? baseLabel + ", 응답자 " + total + "명 중 " + n + "명 가능, " + pct + "%" : baseLabel + ", 아직 응답 없음") + '"></button>';
+                  esc(total ? baseLabel + ", 응답자 " + total + "명 중 " + n + "명 가능, " + pct + "%" : baseLabel + ", 아직 응답 없음") + '">' +
+                  (total ? '<span class="heat-pct" aria-hidden="true">' + pct + "%</span>" : "") +
+                  "</button>";
               }
             });
             html += "</div>";
