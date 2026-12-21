@@ -397,6 +397,9 @@
         hasSubmitted: false,
         friendTab: "input",
         selectedHeat: null,
+        submitting: false,
+        refreshingResponses: false,
+        responsesSeq: 0,
         createMode: "date",
         createWeekdays: [6, 0],
         busy: false
@@ -441,6 +444,8 @@
         var ctrl = ("AbortController" in window) ? new AbortController() : null;
         var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
         var opts = options || {};
+        // 제출 직후·탭 전환 때 옛 응답 목록이 캐시에서 나오지 않게 한다
+        if (!opts.cache) opts.cache = "no-store";
         if (ctrl) opts.signal = ctrl.signal;
         return fetch(KV_BASE + path, opts).then(function (res) {
           if (timer) clearTimeout(timer);
@@ -1347,6 +1352,7 @@
           tabsHTML(tab, state.responses.length, true);
         if (tab === "all") {
           html += '<p class="sub" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
+            (state.refreshingResponses ? '<p class="small" role="status" style="margin:-4px 0 12px">최신 응답을 불러오는 중이에요…</p>' : "") +
             '<div class="stack" id="friend-results">' +
             resultsHTML(ev, state.responses, state.friend.name) +
             respondentsHTML(state.responses, false) +
@@ -1414,10 +1420,58 @@
         app.innerHTML = html;
         updateBulkUI();
       }
+      // 방금 제출한 내 응답을 목록에 즉시 반영한다.
+      // 저장소 목록 조회가 한 박자 늦게 옛 값을 줘도 화면은 바로 갱신된다.
+      function upsertOwnResponse(responses, own) {
+        var key = ownResponseKey();
+        var entry = {
+          key: key,
+          name: state.friend.name,
+          slots: own.slots.slice(),
+          unavailable: own.unavailable.slice(),
+          note: own.note,
+          updatedAt: own.updatedAt
+        };
+        var found = false;
+        var out = responses.map(function (r) {
+          if (r.key === key) { found = true; return entry; }
+          return r;
+        });
+        if (!found) out.push(entry);
+        out.sort(function (a, b) { return a.name.localeCompare(b.name, "ko"); });
+        return out;
+      }
+      function updateTabCount() {
+        var el = app.querySelector(".tabs .tab-count");
+        if (el) el.textContent = state.responses.length + "명";
+      }
+      // 모두의 응답을 새로고침 없이 다시 불러와 그 자리에서 갱신한다.
+      // opts: { notice, own, toastOnSuccess }
+      function refreshFriendResponses(opts) {
+        opts = opts || {};
+        var seq = ++state.responsesSeq;
+        state.refreshingResponses = true;
+        if (state.view === "friend" && state.friendTab === "all") renderFriend(opts.notice);
+        return loadResponses(state.currentEvent.id, state.currentEvent).then(function (responses) {
+          if (seq !== state.responsesSeq) return;
+          state.refreshingResponses = false;
+          state.responses = opts.own ? upsertOwnResponse(responses, opts.own) : responses;
+          if (state.view !== "friend") return;
+          if (state.friendTab === "all") renderFriend(opts.notice);
+          else updateTabCount();
+          if (opts.toastOnSuccess) toast("최신 응답으로 새로고침했어요");
+        }).catch(function () {
+          if (seq !== state.responsesSeq) return;
+          state.refreshingResponses = false;
+          if (state.view === "friend" && state.friendTab === "all") renderFriend(opts.notice);
+          toast("최신 응답을 불러오지 못했어요. 보이는 건 이전 응답이에요");
+        });
+      }
       function submitResponse() {
+        if (state.submitting) return;
         var noteInput = document.getElementById("friend-note");
         state.note = noteInput ? noteInput.value.trim().slice(0, 200) : state.note;
-        var payload = JSON.stringify({
+        var own = {
           name: state.friend.name,
           mode: "unavailable",
           unavailable: unavailableList(),
@@ -1425,20 +1479,27 @@
           slots: availableList(),
           note: state.note,
           updatedAt: Date.now()
-        });
+        };
         var btn = app.querySelector('[data-action="submit-response"]');
-        if (btn) btn.disabled = true;
-        kvSet(ownResponseKey(), payload).then(function () {
+        var btnLabel = btn ? btn.textContent : "";
+        state.submitting = true;
+        if (btn) { btn.disabled = true; btn.textContent = "제출 중…"; }
+        kvSet(ownResponseKey(), JSON.stringify(own)).then(function () {
+          state.submitting = false;
           state.hasSubmitted = true;
-          return loadResponses(state.currentEvent.id, state.currentEvent);
-        }).then(function (responses) {
-          state.responses = responses;
+          // 1) 내 응답을 즉시 반영해 모두의 응답 탭을 바로 보여주고
+          state.responses = upsertOwnResponse(state.responses, own);
           state.friendTab = "all";
           state.selectedHeat = null;
-          renderFriend("제출됐어요. 모두의 응답 탭에서 달력 색으로 가능 비율을 확인할 수 있어요.");
           window.scrollTo(0, 0);
+          // 2) 이어서 전체 응답을 다시 불러와 다른 친구 응답까지 최신으로 맞춘다
+          return refreshFriendResponses({
+            notice: "제출됐어요. 모두의 응답에 바로 반영됐어요.",
+            own: own
+          });
         }).catch(function () {
-          if (btn) btn.disabled = false;
+          state.submitting = false;
+          if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = btnLabel; }
           toast("제출에 실패했어요. 연결을 확인하고 다시 시도해주세요");
         });
       }
@@ -1534,14 +1595,21 @@
           state.note = "";
           state.friendTab = "input";
           state.selectedHeat = null;
+          state.responsesSeq++;
+          state.refreshingResponses = false;
           renderFriendLogin();
         }
         else if (action === "friend-tab") {
           var noteEl2 = document.getElementById("friend-note");
           if (noteEl2) state.note = noteEl2.value;
           state.friendTab = el.getAttribute("data-tab") === "all" ? "all" : "input";
-          renderFriend();
           window.scrollTo(0, 0);
+          if (state.friendTab === "all") {
+            // 탭에 들어올 때마다 최신 응답을 다시 불러온다 (그 사이 다른 친구가 제출했을 수 있음)
+            refreshFriendResponses({});
+          } else {
+            renderFriend();
+          }
         }
         else if (action === "heat-cell") {
           state.selectedHeat = { candId: el.getAttribute("data-cand"), slotId: el.getAttribute("data-slotid") };
@@ -1583,13 +1651,7 @@
         else if (action === "refresh-friend") {
           var noteEl = document.getElementById("friend-note");
           if (noteEl) state.note = noteEl.value;
-          loadResponses(state.currentEvent.id, state.currentEvent).then(function (responses) {
-            state.responses = responses;
-            renderFriend();
-            toast("최신 응답으로 새로고침했어요");
-          }).catch(function () {
-            toast("새로고침에 실패했어요");
-          });
+          refreshFriendResponses({ toastOnSuccess: true });
         }
       });
 
