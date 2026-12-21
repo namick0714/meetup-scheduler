@@ -261,6 +261,15 @@
       .heat-wide .count { font-size: 16px; font-weight: 800; }
       .heat-wide .pct { font-size: 12.5px; font-weight: 700; opacity: .85; }
       .heat-wide.selected { box-shadow: inset 0 0 0 2px var(--ink); }
+      .segmented.slots button { font-size: 14px; padding: 0 2px; white-space: nowrap; min-width: 0; letter-spacing: -0.02em; }
+      .segmented.slots button:first-child { flex: 1.7; }
+      .slot-head.single, .slot-row.single { grid-template-columns: minmax(92px, 1.1fr) 1.6fr; }
+      .slot-row.single .toggle { min-height: 60px; font-size: 16px; }
+      .slot-row.single .heat-wide { min-height: 72px; }
+      .cal-slot.single-slot .slot-name { font-size: 13px; }
+      .cal-slot.single-slot .cal-mark { font-size: 15px; }
+      .cal-slot.heat.single-slot .heat-count { font-size: 12px; }
+      .cal-slot.heat.single-slot .heat-pct { font-size: 15px; }
       @media (max-width: 420px) {
         .cal-card { padding: 16px 10px; }
         .cal-day { min-height: 88px; border-radius: 10px; padding: 3px 2px 4px; }
@@ -402,6 +411,11 @@
         responsesSeq: 0,
         createMode: "date",
         createWeekdays: [6, 0],
+        createSlots: "both",
+        editDraft: null,
+        editReturnTo: "list",
+        preservedUnavailable: [],
+        preservedAvailable: [],
         busy: false
       };
 
@@ -513,6 +527,42 @@
       }
 
       /* ---------- event model ---------- */
+      // 시간대 한정: ev.slots가 ["lunch"]면 낮만, ["dinner"]면 저녁만.
+      // slots가 없는 기존 약속은 둘 다로 해석한다.
+      function slotDefsOf(ev) {
+        if (ev && Array.isArray(ev.slots) && ev.slots.length) {
+          var defs = SLOT_DEFS.filter(function (sd) { return ev.slots.indexOf(sd.id) !== -1; });
+          if (defs.length) return defs;
+        }
+        return SLOT_DEFS.slice();
+      }
+      function slotPhrase(ev) {
+        var defs = slotDefsOf(ev);
+        if (defs.length === 1) return defs[0].id === "lunch" ? "낮" : "저녁";
+        return "낮·저녁";
+      }
+      function slotsValToArray(val) {
+        if (val === "lunch") return ["lunch"];
+        if (val === "dinner") return ["dinner"];
+        return ["lunch", "dinner"];
+      }
+      function slotsArrayToVal(arr) {
+        if (Array.isArray(arr) && arr.length === 1 && arr[0] === "lunch") return "lunch";
+        if (Array.isArray(arr) && arr.length === 1 && arr[0] === "dinner") return "dinner";
+        return "both";
+      }
+      function slotSegmentedHTML(action, val) {
+        var opts = [
+          { v: "both", label: "낮·저녁 둘 다" },
+          { v: "lunch", label: "낮만" },
+          { v: "dinner", label: "저녁만" }
+        ];
+        return '<div class="segmented slots" role="group" aria-label="시간대 한정" style="margin-bottom:8px">' +
+          opts.map(function (o) {
+            return '<button type="button" data-action="' + action + '" data-slotsval="' + o.v +
+              '" aria-pressed="' + (val === o.v) + '">' + o.label + "</button>";
+          }).join("") + "</div>";
+      }
       function candidatesOf(ev) {
         var out = [];
         if (ev.mode === "weekday") {
@@ -540,20 +590,22 @@
         return out;
       }
       function eventSummary(ev) {
+        var defs = slotDefsOf(ev);
+        var suffix = defs.length === 1 ? " · " + slotPhrase(ev) + "만" : "";
         if (ev.mode === "weekday") {
           var names = WEEKDAY_ORDER.filter(function (wd) {
             return ev.weekdays && ev.weekdays.indexOf(wd) !== -1;
           }).map(function (wd) { return WEEKDAYS[wd]; });
-          return "매주 " + names.join("·") + "요일";
+          return "매주 " + names.join("·") + "요일" + suffix;
         }
         var s = parseISODate(ev.start), e = parseISODate(ev.end);
         var days = Math.round((e - s) / 86400000) + 1;
-        return fmtDate(s) + " (" + WEEKDAYS[s.getDay()] + ") ~ " + fmtDate(e) + " (" + WEEKDAYS[e.getDay()] + ") · " + days + "일";
+        return fmtDate(s) + " (" + WEEKDAYS[s.getDay()] + ") ~ " + fmtDate(e) + " (" + WEEKDAYS[e.getDay()] + ") · " + days + "일" + suffix;
       }
       function allSlotKeys(ev) {
         var keys = [];
         candidatesOf(ev).forEach(function (c) {
-          SLOT_DEFS.forEach(function (sd) { keys.push(c.id + "|" + sd.id); });
+          slotDefsOf(ev).forEach(function (sd) { keys.push(c.id + "|" + sd.id); });
         });
         return keys;
       }
@@ -610,8 +662,10 @@
           (retryAction ? '<div style="margin-top:18px"><button class="btn" data-action="' + retryAction + '">다시 시도</button></div>' : "") +
           "</div>";
       }
-      function slotHeadHTML() {
-        return '<div class="slot-head"><span>날짜</span><span>점심</span><span>저녁</span></div>';
+      function slotHeadHTML(ev) {
+        var defs = slotDefsOf(ev);
+        return '<div class="slot-head' + (defs.length === 1 ? " single" : "") + '"><span>날짜</span>' +
+          defs.map(function (sd) { return "<span>" + sd.label + "</span>"; }).join("") + "</div>";
       }
       function dateCellHTML(cand) {
         var cls = cand.wd === 0 ? "sun" : (cand.wd === 6 ? "sat" : "");
@@ -651,12 +705,12 @@
         var cands = candidatesOf(ev);
         if (!cands.length) { state.selectedHeat = null; return; }
         var valid = state.selectedHeat && cands.some(function (c) { return c.id === state.selectedHeat.candId; }) &&
-          SLOT_DEFS.some(function (sd) { return sd.id === state.selectedHeat.slotId; });
+          slotDefsOf(ev).some(function (sd) { return sd.id === state.selectedHeat.slotId; });
         if (valid) return;
         var cells = cellsOf(responses);
-        var bestKey = cands[0].id + "|" + SLOT_DEFS[0].id, best = -1;
+        var bestKey = cands[0].id + "|" + slotDefsOf(ev)[0].id, best = -1;
         cands.forEach(function (c) {
-          SLOT_DEFS.forEach(function (sd) {
+          slotDefsOf(ev).forEach(function (sd) {
             var n = (cells[c.id + "|" + sd.id] || []).length;
             if (n > best) { best = n; bestKey = c.id + "|" + sd.id; }
           });
@@ -704,6 +758,7 @@
         cands.forEach(function (c) { candMap[c.id] = c; });
         var cells = mode === "heat" ? cellsOf(responses) : {};
         var total = responses ? responses.length : 0;
+        var singleCls = slotDefsOf(ev).length === 1 ? " single-slot" : "";
         var start = parseISODate(ev.start), end = parseISODate(ev.end);
         var html = "";
         var y = start.getFullYear(), m = start.getMonth();
@@ -728,12 +783,12 @@
               continue;
             }
             html += '<div class="cal-day"><span class="cal-date' + wdCls + '">' + d + "</span>";
-            SLOT_DEFS.forEach(function (sd) {
+            slotDefsOf(ev).forEach(function (sd) {
               var key = cand.id + "|" + sd.id;
               var baseLabel = cand.label + " " + sd.label;
               if (mode === "mine") {
                 var off = !!state.unavailable[key];
-                html += '<button type="button" class="cal-slot" data-action="toggle-slot" data-slot="' + esc(key) +
+                html += '<button type="button" class="cal-slot' + singleCls + '" data-action="toggle-slot" data-slot="' + esc(key) +
                   '" data-label="' + esc(baseLabel) + '" aria-pressed="' + off + '" aria-label="' +
                   esc(baseLabel + (off ? ", 안 돼요로 표시됨" : ", 가능해요")) + '">' +
                   '<span class="slot-name">' + slotShortLabel(sd.id) + "</span>" +
@@ -743,7 +798,7 @@
                 var n = (cells[key] || []).length;
                 var pct = total ? Math.round(n / total * 100) : 0;
                 var selected = state.selectedHeat && state.selectedHeat.candId === cand.id && state.selectedHeat.slotId === sd.id;
-                html += '<button type="button" class="cal-slot heat' + (selected ? " selected" : "") +
+                html += '<button type="button" class="cal-slot heat' + singleCls + (selected ? " selected" : "") +
                   '" data-action="heat-cell" data-cand="' + esc(cand.id) + '" data-slotid="' + sd.id +
                   '" style="' + heatStyle(n, total) + '" aria-label="' +
                   esc(total ? baseLabel + ", 응답자 " + total + "명 중 " + n + "명 가능, " + pct + "%" : baseLabel + ", 아직 응답 없음") + '">' +
@@ -768,7 +823,7 @@
         ensureSelectedHeat(ev, responses);
         var best = 0;
         cands.forEach(function (c) {
-          SLOT_DEFS.forEach(function (sd) {
+          slotDefsOf(ev).forEach(function (sd) {
             var n = (cells[c.id + "|" + sd.id] || []).length;
             if (n > best) best = n;
           });
@@ -781,7 +836,7 @@
         } else {
           var bestCells = [];
           cands.forEach(function (c) {
-            SLOT_DEFS.forEach(function (sd) {
+            slotDefsOf(ev).forEach(function (sd) {
               var names = cells[c.id + "|" + sd.id] || [];
               if (names.length === best && best > 0) bestCells.push({ cand: c, slot: sd, names: names });
             });
@@ -809,10 +864,10 @@
           (total ? "응답자 " + total + "명 중 몇 명이 가능한지 색으로 표시해요." : "아직 응답자가 0명이에요. 응답이 들어오면 칸 색이 가능 비율만큼 진해져요.") +
           "</p>";
         if (ev.mode === "weekday") {
-          html += slotHeadHTML();
+          html += slotHeadHTML(ev);
           cands.forEach(function (c) {
-            html += '<div class="slot-row">' + dateCellHTML(c);
-            SLOT_DEFS.forEach(function (sd) {
+            html += '<div class="slot-row' + (slotDefsOf(ev).length === 1 ? " single" : "") + '">' + dateCellHTML(c);
+            slotDefsOf(ev).forEach(function (sd) {
               var names = cells[c.id + "|" + sd.id] || [];
               var pct = total ? Math.round(names.length / total * 100) : 0;
               var selected = state.selectedHeat && state.selectedHeat.candId === c.id && state.selectedHeat.slotId === sd.id;
@@ -986,7 +1041,7 @@
         var mode = state.createMode;
         var html = '<form id="create-form" class="card">' +
           "<h2>새 약속 만들기</h2>" +
-          '<p class="sub" style="margin-bottom:16px">이름과 후보 날짜를 정하면 공유 링크가 만들어져요.</p>' +
+          '<p class="sub" style="margin-bottom:16px">이름과 후보 날짜, 시간대를 정하면 공유 링크가 만들어져요.</p>' +
           '<div id="create-error"></div>' +
           '<label class="field"><span>약속 이름</span>' +
           '<input type="text" id="create-name" maxlength="40" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
@@ -1009,14 +1064,17 @@
           });
           html += '</div><p class="small" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
         }
-        html += '<button class="btn" type="submit">약속 만들고 링크 받기</button></form>';
+        html += '<div style="margin-bottom:16px"><p style="font-size:14px;font-weight:600;margin-bottom:8px">시간대</p>' +
+          slotSegmentedHTML("create-slots", state.createSlots) +
+          '<p class="small">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력해요.</p></div>' +
+          '<button class="btn" type="submit">약속 만들고 링크 받기</button></form>';
         return html;
       }
       function renderAdmin() {
         state.view = "admin";
         var html = '<div class="top-row"><h1>내 약속</h1>' +
           '<button class="link-btn" data-action="logout">로그아웃</button></div>' +
-          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 점심·저녁만 입력해요. 나머지는 전부 가능한 걸로 봐요.</p>';
+          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
         html += createFormHTML();
         html += '<h2 class="section-title">만든 약속 ' + state.events.length + "개</h2>";
         if (!state.events.length) {
@@ -1033,6 +1091,7 @@
               '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div>' +
               '<div class="btn-row">' +
               '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">결과 보기</button>' +
+              '<button class="btn secondary small-btn" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="list">수정</button>' +
               '<button class="btn danger small-btn" data-action="delete-event" data-id="' + esc(ev.id) + '" data-name="' + esc(ev.name) + '">삭제</button>' +
               "</div></div>";
           });
@@ -1060,7 +1119,7 @@
             function fail(msg) { errBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
             var name = document.getElementById("create-name").value.trim();
             if (!name) return fail("약속 이름을 입력해주세요.");
-            var ev = { name: name, mode: state.createMode, createdAt: Date.now() };
+            var ev = { name: name, mode: state.createMode, slots: slotsValToArray(state.createSlots), createdAt: Date.now() };
             if (state.createMode === "date") {
               var start = document.getElementById("create-start").value;
               var end = document.getElementById("create-end").value;
@@ -1076,6 +1135,7 @@
             var id = newId();
             setBusy(true);
             kvSet("event:" + id, JSON.stringify(ev)).then(function () {
+              state.createSlots = "both";
               toast("약속이 만들어졌어요. 링크를 복사해 공유하세요");
               return loadAdmin().then(function () {
                 copyText(shareLink(id)).then(function () {
@@ -1150,6 +1210,7 @@
           '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">친구들에게 보낼 링크</h3>' +
           '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
           '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div></div>' +
+          '<button class="btn secondary" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="results" style="margin-bottom:16px">약속 수정하기</button>' +
           tabsHTML("all", state.responses.length, false) +
           '<div class="stack">' +
           resultsHTML(ev, state.responses, null) +
@@ -1157,6 +1218,127 @@
           '<button class="btn secondary" data-action="refresh-results">응답 새로고침</button>' +
           "</div>";
         window.scrollTo(0, 0);
+      }
+
+      /* ---------- admin: edit event ---------- */
+      // 수정은 event 키만 덮어쓴다. 응답(resp:...)은 건드리지 않으므로
+      // 후보에서 빠진 날짜·시간대의 응답도 데이터는 남고 계산에서만 제외된다.
+      function openEdit(eventId, from) {
+        state.editReturnTo = from === "results" ? "results" : "list";
+        renderLoading("약속을 불러오는 중이에요");
+        return kvGet("event:" + eventId).then(function (raw) {
+          if (!raw) {
+            renderError("약속을 찾을 수 없어요", "이미 삭제된 약속일 수 있어요.", "retry-admin");
+            return null;
+          }
+          var ev = JSON.parse(raw);
+          ev.id = eventId;
+          var today = new Date();
+          var defaultEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13);
+          state.editDraft = {
+            id: eventId,
+            original: ev,
+            name: ev.name || "",
+            mode: ev.mode === "weekday" ? "weekday" : "date",
+            start: ev.start || toISODate(today),
+            end: ev.end || toISODate(defaultEnd),
+            weekdays: Array.isArray(ev.weekdays) && ev.weekdays.length ? ev.weekdays.slice() : [6, 0],
+            slotsVal: slotsArrayToVal(ev.slots)
+          };
+          renderAdminEdit();
+          return null;
+        }).catch(function () {
+          renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
+        });
+      }
+      function captureEditDraft() {
+        var d = state.editDraft;
+        if (!d) return;
+        var nameInput = document.getElementById("edit-name");
+        if (nameInput) d.name = nameInput.value;
+        var startInput = document.getElementById("edit-start");
+        if (startInput && startInput.value) d.start = startInput.value;
+        var endInput = document.getElementById("edit-end");
+        if (endInput && endInput.value) d.end = endInput.value;
+      }
+      function renderAdminEdit(error) {
+        var d = state.editDraft;
+        if (!d) { loadAdmin(); return; }
+        state.view = "admin-edit";
+        var html =
+          '<button class="link-btn" data-action="edit-back" style="padding-left:0">← ' +
+          (state.editReturnTo === "results" ? "결과로 돌아가기" : "약속 목록") + "</button>" +
+          "<h1>약속 수정</h1>" +
+          '<p class="sub" style="margin-bottom:20px">이름과 후보 날짜, 시간대를 바꿀 수 있어요. 공유 링크는 그대로예요.</p>' +
+          '<form id="edit-form" class="card">' +
+          (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
+          '<label class="field"><span>약속 이름</span>' +
+          '<input type="text" id="edit-name" maxlength="40" value="' + esc(d.name) + '" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
+          '<div class="segmented" role="group" aria-label="후보 방식">' +
+          '<button type="button" data-action="edit-mode" data-mode="date" aria-pressed="' + (d.mode === "date") + '">날짜 범위</button>' +
+          '<button type="button" data-action="edit-mode" data-mode="weekday" aria-pressed="' + (d.mode === "weekday") + '">요일 반복</button>' +
+          "</div>";
+        if (d.mode === "date") {
+          html += '<div class="date-row">' +
+            '<label class="field"><span>시작일</span><input type="date" id="edit-start" value="' + esc(d.start) + '"></label>' +
+            '<span class="tilde">~</span>' +
+            '<label class="field"><span>종료일</span><input type="date" id="edit-end" value="' + esc(d.end) + '"></label>' +
+            "</div>" +
+            '<p class="small" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
+        } else {
+          html += '<label class="field"><span>후보 요일</span></label><div class="chip-row" style="margin-bottom:16px">';
+          WEEKDAY_ORDER.forEach(function (wd) {
+            html += '<button type="button" class="chip" data-action="edit-weekday" data-wd="' + wd + '" aria-pressed="' +
+              (d.weekdays.indexOf(wd) !== -1) + '">' + WEEKDAYS[wd] + "</button>";
+          });
+          html += '</div><p class="small" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
+        }
+        html += '<div style="margin-bottom:16px"><p style="font-size:14px;font-weight:600;margin-bottom:8px">시간대</p>' +
+          slotSegmentedHTML("edit-slots", d.slotsVal) +
+          '<p class="small">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력하고, 결과도 그 시간대만 계산해요.</p></div>' +
+          '<div class="note-box" style="margin:0 0 16px">이미 들어온 응답은 그대로 보존돼요. 후보에서 빠진 날짜·시간대의 응답은 결과 계산에서만 제외되고, 다시 범위를 넓히면 되살아나요.</div>' +
+          '<button class="btn" type="submit">수정 저장하기</button>' +
+          '<button class="btn secondary" type="button" data-action="edit-back" style="margin-top:8px">취소</button>' +
+          "</form>";
+        app.innerHTML = html;
+        window.scrollTo(0, 0);
+        document.getElementById("edit-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          captureEditDraft();
+          var name = d.name.trim();
+          if (!name) return renderAdminEdit("약속 이름을 입력해주세요.");
+          var ev = {};
+          Object.keys(d.original).forEach(function (k) { ev[k] = d.original[k]; });
+          delete ev.id;
+          ev.name = name;
+          ev.mode = d.mode;
+          ev.slots = slotsValToArray(d.slotsVal);
+          if (d.mode === "date") {
+            if (!d.start || !d.end) return renderAdminEdit("시작일과 종료일을 모두 골라주세요.");
+            var days = Math.round((parseISODate(d.end) - parseISODate(d.start)) / 86400000) + 1;
+            if (days < 1) return renderAdminEdit("종료일은 시작일보다 빠를 수 없어요.");
+            if (days > 31) return renderAdminEdit("날짜 범위는 최대 31일까지 고를 수 있어요.");
+            ev.start = d.start; ev.end = d.end;
+            delete ev.weekdays;
+          } else {
+            if (!d.weekdays.length) return renderAdminEdit("후보 요일을 하나 이상 골라주세요.");
+            ev.weekdays = d.weekdays.slice();
+            delete ev.start; delete ev.end;
+          }
+          ev.updatedAt = Date.now();
+          setBusy(true);
+          // 같은 event 키에 저장하므로 ID와 공유 링크가 유지되고, 응답 데이터는 untouched
+          kvSet("event:" + d.id, JSON.stringify(ev)).then(function () {
+            toast("약속이 수정됐어요. 기존 응답과 공유 링크는 그대로예요");
+            var id = d.id;
+            state.editDraft = null;
+            if (state.editReturnTo === "results") return openResults(id);
+            return loadAdmin();
+          }).catch(function () {
+            setBusy(false);
+            renderAdminEdit("저장에 실패했어요. 연결을 확인하고 다시 시도해주세요.");
+          });
+        });
       }
 
       /* ---------- friend flow ---------- */
@@ -1188,7 +1370,11 @@
         var ev = state.currentEvent;
         app.innerHTML =
           "<h1>" + esc(ev.name) + "</h1>" +
-          '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>안 되는 날짜와 점심·저녁만 알려주세요. 나머지는 전부 가능한 걸로 볼게요.</p>" +
+          '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>" +
+          (slotDefsOf(ev).length === 1
+            ? "안 되는 날짜의 " + slotPhrase(ev) + "만 알려주세요."
+            : "안 되는 날짜와 점심·저녁만 알려주세요.") +
+          " 나머지는 전부 가능한 걸로 볼게요.</p>" +
           '<form id="friend-login-form" class="card">' +
           "<h2>누구신가요?</h2>" +
           '<p class="sub" style="margin-bottom:16px">이름과 전화번호 뒷자리 4개로 본인 응답을 찾을 수 있어요. 따로 가입할 필요는 없어요.</p>' +
@@ -1221,6 +1407,8 @@
           .then(function (results) {
             // 기본값은 전부 가능. 안 되는 칸만 표시한다.
             state.unavailable = {};
+            state.preservedUnavailable = [];
+            state.preservedAvailable = [];
             state.bulkWeekdays = [];
             state.bulkSlot = "all";
             state.note = "";
@@ -1235,11 +1423,22 @@
                   own.unavailable.forEach(function (s) {
                     if (valid.indexOf(s) !== -1) state.unavailable[s] = true;
                   });
+                  // 후보에서 빠진 칸(날짜 축소·시간대 한정)은 계산에서만 제외하고,
+                  // 다시 제출할 때도 데이터에 남겨 범위를 넓히면 되살아나게 한다
+                  state.preservedUnavailable = own.unavailable.filter(function (s) {
+                    return valid.indexOf(s) === -1;
+                  });
+                  state.preservedAvailable = (Array.isArray(own.slots) ? own.slots : []).filter(function (s) {
+                    return valid.indexOf(s) === -1 && state.preservedUnavailable.indexOf(s) === -1;
+                  });
                 } else {
                   // 기존 방식 응답: 고른 칸만 가능했으므로, 안 고른 칸이 불가능
                   var chosen = Array.isArray(own.slots) ? own.slots : [];
                   valid.forEach(function (s) {
                     if (chosen.indexOf(s) === -1) state.unavailable[s] = true;
+                  });
+                  state.preservedAvailable = chosen.filter(function (s) {
+                    return valid.indexOf(s) === -1;
                   });
                 }
                 state.note = typeof own.note === "string" ? own.note : "";
@@ -1260,9 +1459,13 @@
         return allSlotKeys(state.currentEvent).filter(function (k) { return !state.unavailable[k]; });
       }
       function bulkSlotIds() {
-        return state.bulkSlot === "all" ? SLOT_DEFS.map(function (sd) { return sd.id; }) : [state.bulkSlot];
+        var defs = slotDefsOf(state.currentEvent);
+        if (state.bulkSlot === "all") return defs.map(function (sd) { return sd.id; });
+        return defs.some(function (sd) { return sd.id === state.bulkSlot; }) ? [state.bulkSlot] : defs.map(function (sd) { return sd.id; });
       }
       function bulkSlotLabel() {
+        var defs = slotDefsOf(state.currentEvent);
+        if (defs.length === 1) return defs[0].id === "lunch" ? "낮·점심" : "저녁";
         return state.bulkSlot === "all" ? "전체" : (state.bulkSlot === "lunch" ? "낮·점심" : "저녁");
       }
       function bulkWeekdayNames() {
@@ -1364,7 +1567,8 @@
         }
         html += '<div class="card cal-card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
           '<span class="badge" id="unavailable-count">' + (count === 0 ? "전부 돼요" : "안 돼요 " + count + "개") + "</span></div>" +
-          '<p class="sub">기본은 전부 가능해요. 달력 칸에서 안 되는 낮·저녁만 눌러 빨갛게 바꿔주세요. 다시 누르면 초록(가능)으로 돌아와요.</p>' +
+          '<p class="sub">기본은 전부 가능해요. ' + (ev.mode === "weekday" ? "칸에서" : "달력 칸에서") +
+          " 안 되는 " + slotPhrase(ev) + "만 눌러 빨갛게 바꿔주세요. 다시 누르면 초록(가능)으로 돌아와요.</p>" +
           mineLegendHTML() +
           '<div class="bulk">' +
           "<h3>한 번에 정하기</h3>" +
@@ -1375,13 +1579,18 @@
             '" aria-pressed="' + (state.bulkWeekdays.indexOf(wd) !== -1) + '" aria-label="' + WEEKDAYS[wd] + '요일">' +
             WEEKDAYS[wd] + "</button>";
         });
-        html += "</div>" +
-          '<p class="bulk-label">시간대</p>' +
-          '<div class="segmented" role="group" aria-label="일괄 적용할 시간대">' +
-          '<button type="button" data-action="bulk-slot" data-slotval="all" aria-pressed="' + (state.bulkSlot === "all") + '">전체</button>' +
-          '<button type="button" data-action="bulk-slot" data-slotval="lunch" aria-pressed="' + (state.bulkSlot === "lunch") + '">낮·점심</button>' +
-          '<button type="button" data-action="bulk-slot" data-slotval="dinner" aria-pressed="' + (state.bulkSlot === "dinner") + '">저녁</button>' +
-          "</div>" +
+        html += "</div>";
+        if (slotDefsOf(ev).length === 1) {
+          html += '<p class="small" style="margin-top:12px">이 약속은 ' + slotPhrase(ev) + "만 받아요.</p>";
+        } else {
+          html += '<p class="bulk-label">시간대</p>' +
+            '<div class="segmented" role="group" aria-label="일괄 적용할 시간대">' +
+            '<button type="button" data-action="bulk-slot" data-slotval="all" aria-pressed="' + (state.bulkSlot === "all") + '">전체</button>' +
+            '<button type="button" data-action="bulk-slot" data-slotval="lunch" aria-pressed="' + (state.bulkSlot === "lunch") + '">낮·점심</button>' +
+            '<button type="button" data-action="bulk-slot" data-slotval="dinner" aria-pressed="' + (state.bulkSlot === "dinner") + '">저녁</button>' +
+            "</div>";
+        }
+        html +=
           '<p class="bulk-summary" id="bulk-summary"></p>' +
           '<div class="bulk-actions">' +
           '<button type="button" class="btn btn-unavailable" data-action="bulk-unavailable">안 돼요</button>' +
@@ -1391,10 +1600,10 @@
           '<button class="btn secondary small-btn" data-action="all-available">전부 돼요로 되돌리기</button>' +
           '<button class="btn secondary small-btn" data-action="all-unavailable">전부 안 돼요</button></div>';
         if (ev.mode === "weekday") {
-          html += slotHeadHTML();
+          html += slotHeadHTML(ev);
           cands.forEach(function (c) {
-            html += '<div class="slot-row">' + dateCellHTML(c);
-            SLOT_DEFS.forEach(function (sd) {
+            html += '<div class="slot-row' + (slotDefsOf(ev).length === 1 ? " single" : "") + '">' + dateCellHTML(c);
+            slotDefsOf(ev).forEach(function (sd) {
               var key = c.id + "|" + sd.id;
               var off = !!state.unavailable[key];
               var baseLabel = c.label + " " + sd.label;
@@ -1424,11 +1633,12 @@
       // 저장소 목록 조회가 한 박자 늦게 옛 값을 줘도 화면은 바로 갱신된다.
       function upsertOwnResponse(responses, own) {
         var key = ownResponseKey();
+        var valid = allSlotKeys(state.currentEvent);
         var entry = {
           key: key,
           name: state.friend.name,
-          slots: own.slots.slice(),
-          unavailable: own.unavailable.slice(),
+          slots: own.slots.filter(function (k) { return valid.indexOf(k) !== -1; }),
+          unavailable: own.unavailable.filter(function (k) { return valid.indexOf(k) !== -1; }),
           note: own.note,
           updatedAt: own.updatedAt
         };
@@ -1471,12 +1681,19 @@
         if (state.submitting) return;
         var noteInput = document.getElementById("friend-note");
         state.note = noteInput ? noteInput.value.trim().slice(0, 200) : state.note;
+        var mergedUnavailable = unavailableList().concat(state.preservedUnavailable.filter(function (k) {
+          return unavailableList().indexOf(k) === -1;
+        }));
+        var mergedAvailable = availableList().concat(state.preservedAvailable.filter(function (k) {
+          return availableList().indexOf(k) === -1 && mergedUnavailable.indexOf(k) === -1;
+        }));
         var own = {
           name: state.friend.name,
           mode: "unavailable",
-          unavailable: unavailableList(),
-          // slots(가능한 칸)도 함께 저장해 기존 결과 계산과 호환 유지
-          slots: availableList(),
+          unavailable: mergedUnavailable,
+          // slots(가능한 칸)도 함께 저장해 기존 결과 계산과 호환 유지.
+          // 후보 밖 칸도 함께 남겨, 범위를 다시 넓히면 응답이 되살아난다
+          slots: mergedAvailable,
           note: state.note,
           updatedAt: Date.now()
         };
@@ -1535,6 +1752,41 @@
           if (idx === -1) state.createWeekdays.push(wd); else state.createWeekdays.splice(idx, 1);
           el.setAttribute("aria-pressed", idx === -1 ? "true" : "false");
         }
+        else if (action === "create-slots") {
+          state.createSlots = el.getAttribute("data-slotsval");
+          app.querySelectorAll("[data-action='create-slots']").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn.getAttribute("data-slotsval") === state.createSlots ? "true" : "false");
+          });
+        }
+        else if (action === "edit-event") {
+          openEdit(el.getAttribute("data-id"), el.getAttribute("data-from"));
+        }
+        else if (action === "edit-back") {
+          var backId = state.editDraft ? state.editDraft.id : null;
+          state.editDraft = null;
+          if (state.editReturnTo === "results" && backId) openResults(backId);
+          else loadAdmin();
+        }
+        else if (action === "edit-mode") {
+          if (!state.editDraft) return;
+          captureEditDraft();
+          state.editDraft.mode = el.getAttribute("data-mode");
+          renderAdminEdit();
+        }
+        else if (action === "edit-weekday") {
+          if (!state.editDraft) return;
+          var ewd = Number(el.getAttribute("data-wd"));
+          var eidx = state.editDraft.weekdays.indexOf(ewd);
+          if (eidx === -1) state.editDraft.weekdays.push(ewd); else state.editDraft.weekdays.splice(eidx, 1);
+          el.setAttribute("aria-pressed", eidx === -1 ? "true" : "false");
+        }
+        else if (action === "edit-slots") {
+          if (!state.editDraft) return;
+          state.editDraft.slotsVal = el.getAttribute("data-slotsval");
+          app.querySelectorAll("[data-action='edit-slots']").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn.getAttribute("data-slotsval") === state.editDraft.slotsVal ? "true" : "false");
+          });
+        }
         else if (action === "copy-link") {
           var link = shareLink(el.getAttribute("data-id"));
           copyText(link).then(function () {
@@ -1590,6 +1842,8 @@
           sessionStorage.removeItem(friendSessionKey(state.currentEvent.id));
           state.friend = null;
           state.unavailable = {};
+          state.preservedUnavailable = [];
+          state.preservedAvailable = [];
           state.bulkWeekdays = [];
           state.bulkSlot = "all";
           state.note = "";
