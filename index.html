@@ -70,6 +70,17 @@
       }
       textarea:focus { border-color: var(--blue); background: #fff; }
       textarea::placeholder { color: #b0b8c1; }
+      .event-description {
+        white-space: pre-wrap; overflow-wrap: anywhere;
+        color: var(--sub); font-size: 15px; line-height: 1.6;
+        background: var(--gray-bg); border-radius: 14px;
+        padding: 12px 16px; margin: 2px 0 14px;
+      }
+      .event-description.small-desc {
+        font-size: 13.5px; line-height: 1.5; background: none;
+        padding: 0; margin: 4px 0 2px; color: var(--sub);
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      }
       .note-box {
         background: var(--gray-bg); border-radius: 12px; padding: 10px 14px;
         font-size: 14px; color: var(--ink); margin-top: 8px; overflow-wrap: anywhere;
@@ -608,6 +619,14 @@
         var days = Math.round((e - s) / 86400000) + 1;
         return fmtDate(s) + " (" + WEEKDAYS[s.getDay()] + ") ~ " + fmtDate(e) + " (" + WEEKDAYS[e.getDay()] + ") · " + days + "일" + suffix;
       }
+      function descriptionOf(ev) {
+        return ev && typeof ev.description === "string" ? ev.description.trim() : "";
+      }
+      function descriptionHTML(ev, small) {
+        var desc = descriptionOf(ev);
+        if (!desc) return "";
+        return '<p class="event-description' + (small ? " small-desc" : "") + '">' + esc(desc) + "</p>";
+      }
       function allSlotKeys(ev) {
         var keys = [];
         candidatesOf(ev).forEach(function (c) {
@@ -1052,6 +1071,9 @@
           '<div id="create-error"></div>' +
           '<label class="field"><span>약속 이름</span>' +
           '<input type="text" id="create-name" maxlength="40" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
+          '<label class="field"><span>참고 사항 / 설명 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
+          '<textarea id="create-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요."></textarea></label>' +
+          '<p class="small" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 최대 500자까지 쓸 수 있어요.</p>' +
           '<div class="segmented" role="group" aria-label="후보 방식">' +
           '<button type="button" data-action="create-mode" data-mode="date" aria-pressed="' + (mode === "date") + '">날짜 범위</button>' +
           '<button type="button" data-action="create-mode" data-mode="weekday" aria-pressed="' + (mode === "weekday") + '">요일 반복</button>' +
@@ -1081,7 +1103,7 @@
         state.view = "admin";
         var html = '<div class="top-row"><h1>내 약속</h1>' +
           '<button class="link-btn" data-action="logout">로그아웃</button></div>' +
-          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
+          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·참고 사항·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
         html += createFormHTML();
         html += '<h2 class="section-title">만든 약속 ' + state.events.length + "개</h2>";
         if (!state.events.length) {
@@ -1091,7 +1113,8 @@
           state.events.forEach(function (ev) {
             var count = state.responseCounts[ev.id] || 0;
             html += '<div class="card event-card">' +
-              '<div class="event-head"><div><h3>' + esc(ev.name) + '</h3>' +
+              '<div class="event-head"><div><h3>' + esc(ev.name) + "</h3>" +
+              descriptionHTML(ev, true) +
               '<p class="small">' + esc(eventSummary(ev)) + "</p></div>" +
               '<span class="badge">응답 ' + count + "명</span></div>" +
               '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
@@ -1126,7 +1149,9 @@
             function fail(msg) { errBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
             var name = document.getElementById("create-name").value.trim();
             if (!name) return fail("약속 이름을 입력해주세요.");
-            var ev = { name: name, mode: state.createMode, slots: slotsValToArray(state.createSlots), createdAt: Date.now() };
+            var descInput = document.getElementById("create-description");
+            var description = descInput ? descInput.value.trim().slice(0, 500) : "";
+            var ev = { name: name, description: description, mode: state.createMode, slots: slotsValToArray(state.createSlots), createdAt: Date.now() };
             if (state.createMode === "date") {
               var start = document.getElementById("create-start").value;
               var end = document.getElementById("create-end").value;
@@ -1213,6 +1238,7 @@
         app.innerHTML =
           '<button class="link-btn" data-action="back-admin" style="padding-left:0">← 약속 목록</button>' +
           "<h1>" + esc(ev.name) + "</h1>" +
+          descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:20px">' + esc(eventSummary(ev)) + " · 응답 " + state.responses.length + "명</p>" +
           '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">친구들에게 보낼 링크</h3>' +
           '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
@@ -1246,6 +1272,7 @@
             id: eventId,
             original: ev,
             name: ev.name || "",
+            description: typeof ev.description === "string" ? ev.description : "",
             mode: ev.mode === "weekday" ? "weekday" : "date",
             start: ev.start || toISODate(today),
             end: ev.end || toISODate(defaultEnd),
@@ -1263,6 +1290,8 @@
         if (!d) return;
         var nameInput = document.getElementById("edit-name");
         if (nameInput) d.name = nameInput.value;
+        var descInput = document.getElementById("edit-description");
+        if (descInput) d.description = descInput.value;
         var startInput = document.getElementById("edit-start");
         if (startInput && startInput.value) d.start = startInput.value;
         var endInput = document.getElementById("edit-end");
@@ -1276,11 +1305,14 @@
           '<button class="link-btn" data-action="edit-back" style="padding-left:0">← ' +
           (state.editReturnTo === "results" ? "결과로 돌아가기" : "약속 목록") + "</button>" +
           "<h1>약속 수정</h1>" +
-          '<p class="sub" style="margin-bottom:20px">이름과 후보 날짜, 시간대를 바꿀 수 있어요. 공유 링크는 그대로예요.</p>' +
+          '<p class="sub" style="margin-bottom:20px">이름과 참고 사항, 후보 날짜, 시간대를 바꿀 수 있어요. 공유 링크는 그대로예요.</p>' +
           '<form id="edit-form" class="card">' +
           (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
           '<label class="field"><span>약속 이름</span>' +
           '<input type="text" id="edit-name" maxlength="40" value="' + esc(d.name) + '" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
+          '<label class="field"><span>참고 사항 / 설명 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
+          '<textarea id="edit-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요.">' + esc(d.description || "") + "</textarea></label>" +
+          '<p class="small" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 비워두면 표시되지 않아요. 최대 500자까지 쓸 수 있어요.</p>' +
           '<div class="segmented" role="group" aria-label="후보 방식">' +
           '<button type="button" data-action="edit-mode" data-mode="date" aria-pressed="' + (d.mode === "date") + '">날짜 범위</button>' +
           '<button type="button" data-action="edit-mode" data-mode="weekday" aria-pressed="' + (d.mode === "weekday") + '">요일 반복</button>' +
@@ -1318,6 +1350,7 @@
           Object.keys(d.original).forEach(function (k) { ev[k] = d.original[k]; });
           delete ev.id;
           ev.name = name;
+          ev.description = (d.description || "").trim().slice(0, 500);
           ev.mode = d.mode;
           ev.slots = slotsValToArray(d.slotsVal);
           if (d.mode === "date") {
@@ -1377,6 +1410,7 @@
         var ev = state.currentEvent;
         app.innerHTML =
           "<h1>" + esc(ev.name) + "</h1>" +
+          descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>" +
           (slotDefsOf(ev).length === 1
             ? "안 되는 날짜의 " + slotPhrase(ev) + "만 알려주세요."
@@ -1555,6 +1589,7 @@
         var tab = state.friendTab === "all" ? "all" : "input";
         var html =
           "<h1>" + esc(ev.name) + "</h1>" +
+          descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:16px">' + esc(eventSummary(ev)) + "</p>" +
           '<div class="top-row" style="margin-bottom:16px"><span class="who">' + esc(state.friend.name) + "님으로 입력 중</span>" +
           '<button class="link-btn" data-action="friend-logout">다른 사람으로 입력</button></div>' +
@@ -1749,9 +1784,13 @@
           state.createMode = el.getAttribute("data-mode");
           var nameInput = document.getElementById("create-name");
           var keptName = nameInput ? nameInput.value : "";
+          var descInput = document.getElementById("create-description");
+          var keptDesc = descInput ? descInput.value : "";
           renderAdmin();
           var restored = document.getElementById("create-name");
           if (restored) restored.value = keptName;
+          var restoredDesc = document.getElementById("create-description");
+          if (restoredDesc) restoredDesc.value = keptDesc;
         }
         else if (action === "create-weekday") {
           var wd = Number(el.getAttribute("data-wd"));
