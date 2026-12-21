@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>약속 잡기</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --blue: #2563eb;
+        --blue-dark: #1d4ed8;
+        --blue-soft: #eff6ff;
+        --ink: #191f28;
+        --sub: #6b7684;
+        --faint: #8b95a1;
+        --line: #e5e8eb;
+        --bg: #ffffff;
+        --gray-bg: #f2f4f6;
+        --input-bg: #f9fafb;
+        --green: #00a86b;
+        --green-soft: #e6f7f0;
+        --red: #e5484d;
+        --red-soft: #fdf0f0;
+        --amber-soft: #fff7e6;
+        --radius: 20px;
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+      @media (min-width: 768px) { main { padding-top: 48px; } }
+      h1 { font-size: 30px; line-height: 1.25; letter-spacing: -0.02em; margin: 0 0 8px; font-weight: 800; }
+      h2 { font-size: 20px; letter-spacing: -0.01em; margin: 0 0 6px; font-weight: 700; }
+      h3 { font-size: 16px; margin: 0 0 4px; font-weight: 700; }
+      p { margin: 0; }
+      .sub { color: var(--sub); font-size: 15px; }
+      .small { color: var(--faint); font-size: 13px; }
+      .stack { display: flex; flex-direction: column; gap: 16px; }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 22px 20px;
+      }
+      .card.gray { background: var(--gray-bg); border-color: transparent; }
+      label.field { display: block; margin-bottom: 14px; }
+      label.field > span { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+      input[type="text"], input[type="password"], input[type="date"], input[type="tel"] {
+        width: 100%; min-height: 52px; padding: 0 16px;
+        font: inherit; font-size: 16px; color: var(--ink);
+        background: var(--input-bg); border: 1.5px solid transparent; border-radius: 14px;
+        outline: none; appearance: none;
+      }
+      input:focus { border-color: var(--blue); background: #fff; }
+      input::placeholder { color: #b0b8c1; }
+      textarea {
+        width: 100%; min-height: 84px; padding: 14px 16px; resize: vertical;
+        font: inherit; font-size: 16px; color: var(--ink); line-height: 1.5;
+        background: var(--input-bg); border: 1.5px solid transparent; border-radius: 14px;
+        outline: none; appearance: none;
+      }
+      textarea:focus { border-color: var(--blue); background: #fff; }
+      textarea::placeholder { color: #b0b8c1; }
+      .note-box {
+        background: var(--gray-bg); border-radius: 12px; padding: 10px 14px;
+        font-size: 14px; color: var(--ink); margin-top: 8px; overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .respondent-item { padding: 12px 2px; border-top: 1px solid var(--gray-bg); }
+      .respondent-item:first-of-type { border-top: 0; }
+      .respondent-item .respondent-row { padding: 0; border-top: 0; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        min-height: 52px; padding: 0 22px; border: 0; border-radius: 16px;
+        font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+        background: var(--blue); color: #fff; width: 100%;
+        transition: background .15s ease, transform .05s ease;
+      }
+      .btn:hover { background: var(--blue-dark); }
+      .btn:active { transform: scale(.99); }
+      .btn:disabled { background: #c9d6f2; cursor: default; transform: none; }
+      .btn.secondary { background: var(--gray-bg); color: var(--ink); }
+      .btn.secondary:hover { background: #e5e8eb; }
+      .btn.danger { background: var(--red-soft); color: var(--red); }
+      .btn.danger:hover { background: #fbe3e4; }
+      .btn.small-btn { width: auto; min-height: 40px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+      .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn-row .btn { width: auto; flex: 1 1 auto; }
+      .link-btn {
+        background: none; border: 0; font: inherit; font-size: 14px; font-weight: 600;
+        color: var(--sub); cursor: pointer; min-height: 40px; padding: 8px 4px;
+      }
+      .link-btn:hover { color: var(--ink); }
+      .segmented {
+        display: flex; background: var(--gray-bg); border-radius: 14px; padding: 4px; gap: 4px;
+        margin-bottom: 16px;
+      }
+      .segmented button {
+        flex: 1; min-height: 44px; border: 0; border-radius: 11px; background: transparent;
+        font: inherit; font-size: 15px; font-weight: 600; color: var(--sub); cursor: pointer;
+      }
+      .segmented button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        min-height: 44px; min-width: 48px; padding: 0 16px; border-radius: 999px;
+        border: 1.5px solid var(--line); background: #fff;
+        font: inherit; font-size: 15px; font-weight: 600; color: var(--sub); cursor: pointer;
+      }
+      .chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+      .date-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+      .date-row .tilde { padding-bottom: 14px; color: var(--faint); font-weight: 600; }
+      .date-row label.field { margin-bottom: 0; }
+      .error-box {
+        background: var(--red-soft); color: var(--red); border-radius: 14px;
+        padding: 14px 16px; font-size: 14px; font-weight: 600; margin-bottom: 14px;
+      }
+      .success-box {
+        background: var(--green-soft); color: #00754d; border-radius: 14px;
+        padding: 14px 16px; font-size: 14px; font-weight: 600; margin-bottom: 14px;
+      }
+      .event-card { display: flex; flex-direction: column; gap: 10px; }
+      .event-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .badge {
+        flex: none; background: var(--blue-soft); color: var(--blue);
+        font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px;
+      }
+      .share-row { display: flex; gap: 8px; }
+      .share-row input {
+        flex: 1; min-width: 0; min-height: 44px; font-size: 13px; color: var(--sub);
+        padding: 0 12px; border-radius: 12px;
+      }
+      .share-row .btn { flex: none; }
+      .who {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--blue-soft); color: var(--blue-dark);
+        font-weight: 700; font-size: 15px; border-radius: 999px; padding: 8px 16px;
+      }
+      .slot-head, .slot-row {
+        display: grid; grid-template-columns: minmax(92px, 1.1fr) 1fr 1fr; gap: 8px; align-items: stretch;
+      }
+      .slot-head { font-size: 13px; font-weight: 700; color: var(--faint); padding: 0 2px 8px; text-align: center; }
+      .slot-head span:first-child { text-align: left; }
+      .slot-row { padding: 8px 0; border-top: 1px solid var(--gray-bg); }
+      .slot-date { display: flex; flex-direction: column; justify-content: center; padding-right: 2px; }
+      .slot-date strong { font-size: 15px; letter-spacing: -0.01em; }
+      .slot-date span { font-size: 12px; color: var(--faint); }
+      .slot-date .sat { color: var(--blue); }
+      .slot-date .sun { color: var(--red); }
+      .toggle {
+        min-height: 52px; border-radius: 16px; border: 1.5px solid var(--line);
+        background: #fff; font: inherit; font-size: 15px; font-weight: 700; color: var(--faint);
+        cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+      }
+      .toggle svg { width: 18px; height: 18px; flex: none; }
+      .toggle[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+      .toggle .check { display: none; }
+      .toggle[aria-pressed="true"] .check { display: inline; }
+      .result-cell {
+        border-radius: 16px; background: var(--gray-bg); padding: 10px 12px;
+        display: flex; flex-direction: column; gap: 6px; min-height: 64px;
+      }
+      .result-cell .count { font-size: 15px; font-weight: 800; }
+      .result-cell .count small { font-size: 12px; font-weight: 600; color: var(--faint); }
+      .result-cell .names { display: flex; flex-wrap: wrap; gap: 4px; }
+      .name-tag {
+        background: #fff; border-radius: 999px; padding: 2px 9px;
+        font-size: 12.5px; font-weight: 600; color: var(--ink); max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      .name-tag.me { background: var(--blue); color: #fff; }
+      .result-cell.all { background: var(--green-soft); outline: 1.5px solid var(--green); }
+      .result-cell.all .count { color: #00754d; }
+      .result-cell.empty { opacity: .55; }
+      .recommend {
+        background: var(--blue-soft); border-radius: var(--radius); padding: 20px;
+      }
+      .recommend .label { font-size: 13px; font-weight: 700; color: var(--blue); margin-bottom: 6px; }
+      .recommend .best { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.4; }
+      .recommend .best + .best { margin-top: 2px; }
+      .respondent-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 12px 2px; border-top: 1px solid var(--gray-bg);
+      }
+      .respondent-row:first-of-type { border-top: 0; }
+      .sticky-bar {
+        position: sticky; bottom: 0; margin: 20px -20px -48px; padding: 14px 20px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+        border-top: 1px solid var(--line);
+      }
+      .spinner-wrap { text-align: center; padding: 80px 0; color: var(--sub); font-weight: 600; }
+      .spinner {
+        width: 36px; height: 36px; margin: 0 auto 16px; border-radius: 50%;
+        border: 3.5px solid var(--gray-bg); border-top-color: var(--blue);
+        animation: spin .8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+      #toast {
+        position: fixed; left: 50%; bottom: calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); z-index: 60;
+        background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 600;
+        border-radius: 14px; padding: 13px 20px; max-width: calc(100vw - 40px); text-align: center;
+        opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+      .modal-backdrop {
+        position: fixed; inset: 0; z-index: 50; background: rgba(25,31,40,.45);
+        display: flex; align-items: flex-end; justify-content: center; padding: 20px;
+      }
+      @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+      .modal {
+        background: #fff; border-radius: 24px; padding: 26px 22px 22px; width: 100%; max-width: 420px;
+      }
+      .modal p { color: var(--sub); font-size: 15px; margin: 6px 0 20px; }
+      .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+      .security-note { color: var(--faint); font-size: 12.5px; line-height: 1.6; padding: 4px 6px 0; }
+      .empty-state { text-align: center; padding: 36px 20px; color: var(--sub); }
+      .empty-state strong { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
+      .section-title { margin: 28px 0 12px; }
+      .section-title:first-child { margin-top: 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite">
+      <div class="spinner-wrap"><div class="spinner"></div>불러오는 중이에요</div>
+    </main>
+    <div id="toast" role="status"></div>
+    <div id="modal-root"></div>
+
+    <script>
+      "use strict";
+
+      var BUCKET = "F1HaqhQt3W2g6EeS5PwRDJ";
+      var KV_BASE = "https://kvdb.io/" + BUCKET;
+      var TTL = 31536000;
+      var WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+      var WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+      var SLOT_DEFS = [
+        { id: "lunch", label: "점심" },
+        { id: "dinner", label: "저녁" }
+      ];
+      var SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+      var MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>';
+
+      var app = document.getElementById("app");
+      var state = {
+        view: "loading",
+        events: [],
+        responseCounts: {},
+        currentEvent: null,
+        responses: [],
+        friend: null,
+        selected: {},
+        note: "",
+        hasSubmitted: false,
+        createMode: "date",
+        createWeekdays: [6, 0],
+        busy: false
+      };
+
+      /* ---------- utilities ---------- */
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function toast(msg) {
+        var t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+      }
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      function toISODate(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+      function parseISODate(s) {
+        var p = String(s).split("-");
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      }
+      function fmtDate(d) { return (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+      function newId() {
+        var rand = "";
+        var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+        for (var i = 0; i < 8; i++) rand += chars[Math.floor(Math.random() * chars.length)];
+        return Date.now().toString(36) + rand;
+      }
+      function shareLink(eventId) {
+        var url = new URL(window.location.href);
+        url.search = "";
+        url.hash = "";
+        url.searchParams.set("event", eventId);
+        return url.toString();
+      }
+
+      /* ---------- KVdb ---------- */
+      function kvFetch(path, options) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+        var opts = options || {};
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(KV_BASE + path, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          return res;
+        }, function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+      }
+      function kvGet(key) {
+        return kvFetch("/" + encodeURIComponent(key)).then(function (res) {
+          if (res.status === 404) return null;
+          if (!res.ok) throw new Error("서버 응답 오류 (" + res.status + ")");
+          return res.text();
+        });
+      }
+      function kvSet(key, value) {
+        return kvFetch("/" + encodeURIComponent(key) + "?ttl=" + TTL, {
+          method: "POST",
+          body: value
+        }).then(function (res) {
+          if (!res.ok) throw new Error("저장에 실패했어요 (" + res.status + ")");
+        });
+      }
+      function kvList(prefix) {
+        return kvFetch("/?prefix=" + encodeURIComponent(prefix) + "&values=true&format=json")
+          .then(function (res) {
+            if (!res.ok) throw new Error("목록을 불러오지 못했어요 (" + res.status + ")");
+            return res.json();
+          })
+          .then(function (arr) { return Array.isArray(arr) ? arr : []; });
+      }
+      function kvDelete(key) {
+        return kvFetch("/" + encodeURIComponent(key), { method: "DELETE" }).then(function (res) {
+          if (!res.ok && res.status !== 404) throw new Error("삭제에 실패했어요 (" + res.status + ")");
+        });
+      }
+
+      /* ---------- password hashing ---------- */
+      function fallbackHash(str) {
+        var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+        for (var i = 0; i < str.length; i++) {
+          var ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return "fb-" + (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+      }
+      function hashPassword(pw, forceFallback) {
+        if (!forceFallback && window.crypto && crypto.subtle && crypto.subtle.digest) {
+          var data = new TextEncoder().encode("yagsog-admin:" + pw);
+          return crypto.subtle.digest("SHA-256", data).then(function (buf) {
+            return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+              return ("0" + b.toString(16)).slice(-2);
+            }).join("");
+          });
+        }
+        return Promise.resolve(fallbackHash("yagsog-admin:" + pw));
+      }
+      function verifyPassword(pw, stored) {
+        var forceFallback = stored && stored.indexOf("fb-") === 0;
+        return hashPassword(pw, forceFallback).then(function (h) { return h === stored; });
+      }
+
+      /* ---------- event model ---------- */
+      function candidatesOf(ev) {
+        var out = [];
+        if (ev.mode === "weekday") {
+          WEEKDAY_ORDER.forEach(function (wd) {
+            if (ev.weekdays && ev.weekdays.indexOf(wd) !== -1) {
+              out.push({ id: "wd" + wd, label: WEEKDAYS[wd] + "요일", sub: "매주 반복", wd: wd });
+            }
+          });
+        } else {
+          var start = parseISODate(ev.start);
+          var end = parseISODate(ev.end);
+          var d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+          var guard = 0;
+          while (d <= end && guard < 62) {
+            out.push({
+              id: toISODate(d),
+              label: fmtDate(d),
+              sub: WEEKDAYS[d.getDay()] + "요일",
+              wd: d.getDay()
+            });
+            d.setDate(d.getDate() + 1);
+            guard++;
+          }
+        }
+        return out;
+      }
+      function eventSummary(ev) {
+        if (ev.mode === "weekday") {
+          var names = WEEKDAY_ORDER.filter(function (wd) {
+            return ev.weekdays && ev.weekdays.indexOf(wd) !== -1;
+          }).map(function (wd) { return WEEKDAYS[wd]; });
+          return "매주 " + names.join("·") + "요일";
+        }
+        var s = parseISODate(ev.start), e = parseISODate(ev.end);
+        var days = Math.round((e - s) / 86400000) + 1;
+        return fmtDate(s) + " (" + WEEKDAYS[s.getDay()] + ") ~ " + fmtDate(e) + " (" + WEEKDAYS[e.getDay()] + ") · " + days + "일";
+      }
+      function parseResponses(rows) {
+        var out = [];
+        rows.forEach(function (row) {
+          var key = row[0], raw = row[1];
+          try {
+            var v = JSON.parse(raw);
+            var parts = key.split(":");
+            out.push({
+              key: key,
+              name: v.name || parts[2] || "이름 없음",
+              slots: Array.isArray(v.slots) ? v.slots : [],
+              note: typeof v.note === "string" ? v.note : "",
+              updatedAt: v.updatedAt || 0
+            });
+          } catch (e) { /* 깨진 응답은 건너뜀 */ }
+        });
+        out.sort(function (a, b) { return a.name.localeCompare(b.name, "ko"); });
+        return out;
+      }
+      function loadResponses(eventId) {
+        return kvList("resp:" + eventId + ":").then(parseResponses);
+      }
+
+      /* ---------- shared rendering ---------- */
+      function renderLoading(msg) {
+        state.view = "loading";
+        app.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div>' + esc(msg || "불러오는 중이에요") + "</div>";
+      }
+      function renderError(title, msg, retryAction) {
+        app.innerHTML =
+          '<div class="card empty-state" style="margin-top:40px">' +
+          "<strong>" + esc(title) + "</strong><p>" + esc(msg) + "</p>" +
+          (retryAction ? '<div style="margin-top:18px"><button class="btn" data-action="' + retryAction + '">다시 시도</button></div>' : "") +
+          "</div>";
+      }
+      function slotHeadHTML() {
+        return '<div class="slot-head"><span>날짜</span><span>점심</span><span>저녁</span></div>';
+      }
+      function dateCellHTML(cand) {
+        var cls = cand.wd === 0 ? "sun" : (cand.wd === 6 ? "sat" : "");
+        return '<div class="slot-date"><strong>' + esc(cand.label) + '</strong><span class="' + cls + '">' + esc(cand.sub) + "</span></div>";
+      }
+      function resultsHTML(ev, responses, myName) {
+        var cands = candidatesOf(ev);
+        var total = responses.length;
+        var cells = {}; // "candId|slot" -> [names]
+        responses.forEach(function (r) {
+          r.slots.forEach(function (s) {
+            if (!cells[s]) cells[s] = [];
+            if (cells[s].indexOf(r.name) === -1) cells[s].push(r.name);
+          });
+        });
+        var best = 0;
+        cands.forEach(function (c) {
+          SLOT_DEFS.forEach(function (sd) {
+            var n = (cells[c.id + "|" + sd.id] || []).length;
+            if (n > best) best = n;
+          });
+        });
+        var html = "";
+        if (total === 0) {
+          html += '<div class="recommend"><div class="label">가장 많이 겹치는 시간</div>' +
+            '<p class="best">아직 응답이 없어요</p>' +
+            '<p class="sub" style="margin-top:4px">친구들이 입력하면 공통으로 가능한 시간이 여기에 보여요.</p></div>';
+        } else {
+          var bestCells = [];
+          cands.forEach(function (c) {
+            SLOT_DEFS.forEach(function (sd) {
+              var names = cells[c.id + "|" + sd.id] || [];
+              if (names.length === best && best > 0) {
+                bestCells.push({ cand: c, slot: sd, names: names });
+              }
+            });
+          });
+          html += '<div class="recommend"><div class="label">가장 많이 겹치는 시간</div>';
+          if (best === 0) {
+            html += '<p class="best">아직 겹치는 시간이 없어요</p>';
+          } else {
+            bestCells.slice(0, 3).forEach(function (b) {
+              var when = ev.mode === "weekday"
+                ? b.cand.label + " " + b.slot.label
+                : b.cand.label + " (" + WEEKDAYS[b.cand.wd] + ") " + b.slot.label;
+              html += '<p class="best">' + esc(when) +
+                ' <span style="color:var(--blue)">' + best + "/" + total + "명</span>" +
+                (best === total ? ' <span style="color:var(--green)">전원 가능</span>' : "") + "</p>";
+            });
+            if (bestCells.length > 3) {
+              html += '<p class="sub" style="margin-top:4px">외 ' + (bestCells.length - 3) + "개 시간대도 " + best + "명이 겹쳐요.</p>";
+            }
+          }
+          html += "</div>";
+        }
+        html += '<div class="card"><h2 style="margin-bottom:12px">날짜별 가능한 사람</h2>' + slotHeadHTML();
+        cands.forEach(function (c) {
+          html += '<div class="slot-row">' + dateCellHTML(c);
+          SLOT_DEFS.forEach(function (sd) {
+            var names = cells[c.id + "|" + sd.id] || [];
+            var cls = "result-cell" + (total > 0 && names.length === total ? " all" : "") + (names.length === 0 ? " empty" : "");
+            html += '<div class="' + cls + '"><span class="count">' + names.length + "<small> / " + total + "명</small>" +
+              (total > 0 && names.length === total ? ' <small style="color:var(--green)">전원 가능</small>' : "") + "</span>";
+            if (names.length) {
+              html += '<span class="names">' + names.map(function (n) {
+                return '<span class="name-tag' + (myName && n === myName ? " me" : "") + '">' + esc(n) + "</span>";
+              }).join("") + "</span>";
+            }
+            html += "</div>";
+          });
+          html += "</div>";
+        });
+        html += "</div>";
+        return html;
+      }
+      function respondentsHTML(responses, admin) {
+        var html = '<div class="card"><h2>응답한 사람 ' + responses.length + "명</h2>";
+        if (!responses.length) {
+          html += '<p class="sub" style="margin-top:6px">아직 아무도 입력하지 않았어요.</p>';
+        } else {
+          responses.forEach(function (r) {
+            var when = r.updatedAt ? new Date(r.updatedAt) : null;
+            var whenText = when ? (when.getMonth() + 1) + "/" + when.getDate() + " " + pad(when.getHours()) + ":" + pad(when.getMinutes()) + " 입력" : "";
+            html += '<div class="respondent-item"><div class="respondent-row"><div><strong>' + esc(r.name) + '</strong>' +
+              '<div class="small">가능한 시간 ' + r.slots.length + "개" + (whenText ? " · " + whenText : "") + "</div></div>" +
+              (admin ? '<button class="btn danger small-btn" data-action="delete-response" data-key="' + esc(r.key) + '" data-name="' + esc(r.name) + '">삭제</button>' : "") +
+              "</div>" +
+              (r.note && r.note.trim() ? '<div class="note-box">' + esc(r.note.trim()) + "</div>" : "") +
+              "</div>";
+          });
+        }
+        html += "</div>";
+        return html;
+      }
+      function confirmModal(title, desc, confirmLabel) {
+        return new Promise(function (resolve) {
+          var root = document.getElementById("modal-root");
+          root.innerHTML =
+            '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+            "<h2>" + esc(title) + "</h2><p>" + esc(desc) + "</p>" +
+            '<div class="btn-row"><button class="btn secondary" id="modal-cancel">취소</button>' +
+            '<button class="btn danger" id="modal-ok" style="background:var(--red);color:#fff">' + esc(confirmLabel) + "</button></div>" +
+            "</div></div>";
+          function close(val) { root.innerHTML = ""; resolve(val); }
+          document.getElementById("modal-cancel").addEventListener("click", function () { close(false); });
+          document.getElementById("modal-ok").addEventListener("click", function () { close(true); });
+          root.querySelector(".modal-backdrop").addEventListener("click", function (e) {
+            if (e.target === e.currentTarget) close(false);
+          });
+          document.getElementById("modal-cancel").focus();
+        });
+      }
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand("copy") ? resolve() : reject(new Error("copy failed"));
+          } catch (e) { reject(e); }
+          document.body.removeChild(ta);
+        });
+      }
+
+      /* ---------- admin: auth ---------- */
+      function renderAdminSetup(error) {
+        state.view = "admin-setup";
+        app.innerHTML =
+          "<h1>약속 잡기</h1>" +
+          '<p class="sub" style="margin-bottom:24px">처음 오셨네요. 관리자 비밀번호를 정하면<br>약속을 만들고 친구들에게 링크를 보낼 수 있어요.</p>' +
+          '<form id="setup-form" class="card">' +
+          (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
+          '<label class="field"><span>관리자 비밀번호</span>' +
+          '<input type="password" id="setup-pw" autocomplete="new-password" placeholder="6자 이상으로 정해주세요"></label>' +
+          '<label class="field"><span>비밀번호 확인</span>' +
+          '<input type="password" id="setup-pw2" autocomplete="new-password" placeholder="한 번 더 입력해주세요"></label>' +
+          '<button class="btn" type="submit">비밀번호 정하고 시작하기</button>' +
+          "</form>" +
+          '<p class="security-note">비밀번호는 해시로 변환해 저장돼요. 잊어버리면 되찾을 수 없으니 기억하기 쉬운 걸로 정해주세요.</p>';
+        document.getElementById("setup-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var pw = document.getElementById("setup-pw").value;
+          var pw2 = document.getElementById("setup-pw2").value;
+          if (pw.length < 6) return renderAdminSetup("비밀번호는 6자 이상으로 정해주세요.");
+          if (pw !== pw2) return renderAdminSetup("두 비밀번호가 서로 달라요.");
+          setBusy(true);
+          hashPassword(pw).then(function (h) {
+            return kvSet("admin:passhash", h).then(function () {
+              sessionStorage.setItem("yagsog-admin", h);
+              toast("관리자 비밀번호가 설정됐어요");
+              return loadAdmin();
+            });
+          }).catch(function () {
+            renderAdminSetup("저장에 실패했어요. 인터넷 연결을 확인하고 다시 시도해주세요.");
+          });
+        });
+      }
+      function renderAdminLogin(error) {
+        state.view = "admin-login";
+        app.innerHTML =
+          "<h1>관리자 로그인</h1>" +
+          '<p class="sub" style="margin-bottom:24px">약속을 만들고 응답을 모아보려면<br>관리자 비밀번호를 입력해주세요.</p>' +
+          '<form id="login-form" class="card">' +
+          (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
+          '<label class="field"><span>비밀번호</span>' +
+          '<input type="password" id="login-pw" autocomplete="current-password" placeholder="관리자 비밀번호"></label>' +
+          '<button class="btn" type="submit">로그인</button>' +
+          "</form>";
+        document.getElementById("login-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var pw = document.getElementById("login-pw").value;
+          if (!pw) return renderAdminLogin("비밀번호를 입력해주세요.");
+          setBusy(true);
+          kvGet("admin:passhash").then(function (stored) {
+            if (!stored) { renderAdminSetup(); return null; }
+            return verifyPassword(pw, stored).then(function (ok) {
+              if (!ok) { renderAdminLogin("비밀번호가 맞지 않아요."); return null; }
+              sessionStorage.setItem("yagsog-admin", stored);
+              return loadAdmin();
+            });
+          }).catch(function () {
+            renderAdminLogin("연결에 실패했어요. 잠시 후 다시 시도해주세요.");
+          });
+        });
+      }
+      function setBusy(b) {
+        state.busy = b;
+        app.querySelectorAll("button[type=submit]").forEach(function (btn) { btn.disabled = b; });
+      }
+
+      /* ---------- admin: dashboard ---------- */
+      function loadAdmin() {
+        renderLoading("약속 목록을 불러오는 중이에요");
+        return kvList("event:").then(function (rows) {
+          var events = [];
+          rows.forEach(function (row) {
+            try {
+              var ev = JSON.parse(row[1]);
+              ev.id = row[0].slice("event:".length);
+              events.push(ev);
+            } catch (e) { /* 무시 */ }
+          });
+          events.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+          state.events = events;
+          state.responseCounts = {};
+          return Promise.all(events.map(function (ev) {
+            return kvList("resp:" + ev.id + ":").then(function (respRows) {
+              state.responseCounts[ev.id] = respRows.length;
+            });
+          }));
+        }).then(function () {
+          renderAdmin();
+        }).catch(function () {
+          renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
+        });
+      }
+      function createFormHTML() {
+        var today = new Date();
+        var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13);
+        var mode = state.createMode;
+        var html = '<form id="create-form" class="card">' +
+          "<h2>새 약속 만들기</h2>" +
+          '<p class="sub" style="margin-bottom:16px">이름과 후보 날짜를 정하면 공유 링크가 만들어져요.</p>' +
+          '<div id="create-error"></div>' +
+          '<label class="field"><span>약속 이름</span>' +
+          '<input type="text" id="create-name" maxlength="40" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
+          '<div class="segmented" role="group" aria-label="후보 방식">' +
+          '<button type="button" data-action="create-mode" data-mode="date" aria-pressed="' + (mode === "date") + '">날짜 범위</button>' +
+          '<button type="button" data-action="create-mode" data-mode="weekday" aria-pressed="' + (mode === "weekday") + '">요일 반복</button>' +
+          "</div>";
+        if (mode === "date") {
+          html += '<div class="date-row">' +
+            '<label class="field"><span>시작일</span><input type="date" id="create-start" value="' + toISODate(today) + '"></label>' +
+            '<span class="tilde">~</span>' +
+            '<label class="field"><span>종료일</span><input type="date" id="create-end" value="' + toISODate(end) + '"></label>' +
+            "</div>" +
+            '<p class="small" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
+        } else {
+          html += '<label class="field"><span>후보 요일</span></label><div class="chip-row" style="margin-bottom:16px">';
+          WEEKDAY_ORDER.forEach(function (wd) {
+            html += '<button type="button" class="chip" data-action="create-weekday" data-wd="' + wd + '" aria-pressed="' +
+              (state.createWeekdays.indexOf(wd) !== -1) + '">' + WEEKDAYS[wd] + "</button>";
+          });
+          html += '</div><p class="small" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
+        }
+        html += '<button class="btn" type="submit">약속 만들고 링크 받기</button></form>';
+        return html;
+      }
+      function renderAdmin() {
+        state.view = "admin";
+        var html = '<div class="top-row"><h1>내 약속</h1>' +
+          '<button class="link-btn" data-action="logout">로그아웃</button></div>' +
+          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 가능한 날짜와 점심·저녁을 입력해요.</p>';
+        html += createFormHTML();
+        html += '<h2 class="section-title">만든 약속 ' + state.events.length + "개</h2>";
+        if (!state.events.length) {
+          html += '<div class="card empty-state"><strong>아직 만든 약속이 없어요</strong>위에서 첫 약속을 만들어보세요.</div>';
+        } else {
+          html += '<div class="stack">';
+          state.events.forEach(function (ev) {
+            var count = state.responseCounts[ev.id] || 0;
+            html += '<div class="card event-card">' +
+              '<div class="event-head"><div><h3>' + esc(ev.name) + '</h3>' +
+              '<p class="small">' + esc(eventSummary(ev)) + "</p></div>" +
+              '<span class="badge">응답 ' + count + "명</span></div>" +
+              '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
+              '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div>' +
+              '<div class="btn-row">' +
+              '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">결과 보기</button>' +
+              '<button class="btn danger small-btn" data-action="delete-event" data-id="' + esc(ev.id) + '" data-name="' + esc(ev.name) + '">삭제</button>' +
+              "</div></div>";
+          });
+          html += "</div>";
+        }
+        html += '<h2 class="section-title">관리자 설정</h2>' +
+          '<form id="pwchange-form" class="card">' +
+          "<h3>비밀번호 변경</h3>" +
+          '<p class="sub" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
+          '<div id="pwchange-msg"></div>' +
+          '<label class="field"><span>지금 비밀번호</span><input type="password" id="pw-current" autocomplete="current-password"></label>' +
+          '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="6자 이상"></label>' +
+          '<label class="field"><span>새 비밀번호 확인</span><input type="password" id="pw-new2" autocomplete="new-password"></label>' +
+          '<button class="btn secondary" type="submit">비밀번호 바꾸기</button></form>' +
+          '<p class="security-note">이 서비스는 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이에요. 공유 링크를 아는 사람은 그 약속의 응답(이름과 가능한 시간)을 볼 수 있고, 이름과 전화번호 뒷자리를 아는 사람은 그 사람의 응답을 수정할 수 있어요. 기술 지식이 있는 사람은 저장소 전체에 접근할 수도 있으니, 민감한 정보는 입력하지 말고 링크는 아는 친구들에게만 보내세요.</p>';
+        app.innerHTML = html;
+        bindAdminForms();
+      }
+      function bindAdminForms() {
+        var createForm = document.getElementById("create-form");
+        if (createForm) {
+          createForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var errBox = document.getElementById("create-error");
+            function fail(msg) { errBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
+            var name = document.getElementById("create-name").value.trim();
+            if (!name) return fail("약속 이름을 입력해주세요.");
+            var ev = { name: name, mode: state.createMode, createdAt: Date.now() };
+            if (state.createMode === "date") {
+              var start = document.getElementById("create-start").value;
+              var end = document.getElementById("create-end").value;
+              if (!start || !end) return fail("시작일과 종료일을 모두 골라주세요.");
+              var days = Math.round((parseISODate(end) - parseISODate(start)) / 86400000) + 1;
+              if (days < 1) return fail("종료일은 시작일보다 빠를 수 없어요.");
+              if (days > 31) return fail("날짜 범위는 최대 31일까지 고를 수 있어요.");
+              ev.start = start; ev.end = end;
+            } else {
+              if (!state.createWeekdays.length) return fail("후보 요일을 하나 이상 골라주세요.");
+              ev.weekdays = state.createWeekdays.slice();
+            }
+            var id = newId();
+            setBusy(true);
+            kvSet("event:" + id, JSON.stringify(ev)).then(function () {
+              toast("약속이 만들어졌어요. 링크를 복사해 공유하세요");
+              return loadAdmin().then(function () {
+                copyText(shareLink(id)).then(function () {
+                  toast("공유 링크가 복사됐어요");
+                }, function () { /* 목록에서 직접 복사 가능 */ });
+              });
+            }).catch(function () {
+              setBusy(false);
+              fail("만들기에 실패했어요. 연결을 확인하고 다시 시도해주세요.");
+            });
+          });
+        }
+        var pwForm = document.getElementById("pwchange-form");
+        if (pwForm) {
+          pwForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var msgBox = document.getElementById("pwchange-msg");
+            function fail(msg) { msgBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
+            var current = document.getElementById("pw-current").value;
+            var next = document.getElementById("pw-new").value;
+            var next2 = document.getElementById("pw-new2").value;
+            if (next.length < 6) return fail("새 비밀번호는 6자 이상으로 정해주세요.");
+            if (next !== next2) return fail("새 비밀번호 확인이 서로 달라요.");
+            setBusy(true);
+            kvGet("admin:passhash").then(function (stored) {
+              return verifyPassword(current, stored || "").then(function (ok) {
+                if (!ok) { setBusy(false); fail("지금 비밀번호가 맞지 않아요."); return null; }
+                return hashPassword(next).then(function (h) {
+                  return kvSet("admin:passhash", h).then(function () {
+                    sessionStorage.setItem("yagsog-admin", h);
+                    setBusy(false);
+                    msgBox.innerHTML = '<div class="success-box">비밀번호가 바뀌었어요.</div>';
+                    pwForm.reset();
+                  });
+                });
+              });
+            }).catch(function () {
+              setBusy(false);
+              fail("변경에 실패했어요. 연결을 확인하고 다시 시도해주세요.");
+            });
+          });
+        }
+      }
+
+      /* ---------- admin: results ---------- */
+      function openResults(eventId) {
+        renderLoading("응답을 불러오는 중이에요");
+        return Promise.all([kvGet("event:" + eventId), loadResponses(eventId)]).then(function (results) {
+          if (!results[0]) {
+            renderError("약속을 찾을 수 없어요", "이미 삭제된 약속일 수 있어요.", "retry-admin");
+            return;
+          }
+          var ev = JSON.parse(results[0]);
+          ev.id = eventId;
+          state.currentEvent = ev;
+          state.responses = results[1];
+          renderAdminResults();
+        }).catch(function () {
+          renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
+        });
+      }
+      function renderAdminResults() {
+        state.view = "admin-results";
+        var ev = state.currentEvent;
+        app.innerHTML =
+          '<button class="link-btn" data-action="back-admin" style="padding-left:0">← 약속 목록</button>' +
+          "<h1>" + esc(ev.name) + "</h1>" +
+          '<p class="sub" style="margin-bottom:20px">' + esc(eventSummary(ev)) + " · 응답 " + state.responses.length + "명</p>" +
+          '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">친구들에게 보낼 링크</h3>' +
+          '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
+          '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div></div>' +
+          '<div class="stack">' +
+          resultsHTML(ev, state.responses, null) +
+          respondentsHTML(state.responses, true) +
+          '<button class="btn secondary" data-action="refresh-results">응답 새로고침</button>' +
+          "</div>";
+        window.scrollTo(0, 0);
+      }
+
+      /* ---------- friend flow ---------- */
+      function friendSessionKey(eventId) { return "yagsog-friend-" + eventId; }
+      function loadFriend(eventId) {
+        renderLoading("약속을 불러오는 중이에요");
+        return kvGet("event:" + eventId).then(function (raw) {
+          if (!raw) {
+            renderError("약속을 찾을 수 없어요", "링크가 잘못됐거나 이미 삭제된 약속이에요. 링크를 보낸 사람에게 다시 확인해주세요.", null);
+            return null;
+          }
+          var ev = JSON.parse(raw);
+          ev.id = eventId;
+          state.currentEvent = ev;
+          var saved = null;
+          try { saved = JSON.parse(sessionStorage.getItem(friendSessionKey(eventId)) || "null"); } catch (e) { saved = null; }
+          if (saved && saved.name && saved.last4) {
+            state.friend = saved;
+            return enterFriend();
+          }
+          renderFriendLogin();
+          return null;
+        }).catch(function () {
+          renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-friend");
+        });
+      }
+      function renderFriendLogin(error) {
+        state.view = "friend-login";
+        var ev = state.currentEvent;
+        app.innerHTML =
+          "<h1>" + esc(ev.name) + "</h1>" +
+          '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>가능한 날짜와 점심·저녁을 알려주세요.</p>" +
+          '<form id="friend-login-form" class="card">' +
+          "<h2>누구신가요?</h2>" +
+          '<p class="sub" style="margin-bottom:16px">이름과 전화번호 뒷자리 4개로 본인 응답을 찾을 수 있어요. 따로 가입할 필요는 없어요.</p>' +
+          (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
+          '<label class="field"><span>이름</span>' +
+          '<input type="text" id="friend-name" maxlength="20" autocomplete="name" placeholder="예: 홍길동"></label>' +
+          '<label class="field"><span>전화번호 뒷자리 4개</span>' +
+          '<input type="tel" id="friend-last4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리"></label>' +
+          '<button class="btn" type="submit">입력하러 가기</button>' +
+          "</form>" +
+          '<p class="security-note">전화번호 뒷자리는 화면에 표시되지 않고, 같은 이름인 사람을 구분하고 본인 응답을 다시 불러오는 데만 쓰여요.</p>';
+        document.getElementById("friend-login-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = document.getElementById("friend-name").value.trim();
+          var last4 = document.getElementById("friend-last4").value.trim();
+          if (!name) return renderFriendLogin("이름을 입력해주세요.");
+          if (name.indexOf(":") !== -1) return renderFriendLogin("이름에 콜론(:)은 쓸 수 없어요.");
+          if (!/^\d{4}$/.test(last4)) return renderFriendLogin("전화번호 뒷자리 숫자 4개를 입력해주세요.");
+          state.friend = { name: name, last4: last4 };
+          sessionStorage.setItem(friendSessionKey(state.currentEvent.id), JSON.stringify(state.friend));
+          enterFriend();
+        });
+      }
+      function ownResponseKey() {
+        return "resp:" + state.currentEvent.id + ":" + state.friend.name + ":" + state.friend.last4;
+      }
+      function enterFriend() {
+        renderLoading(state.friend.name + "님의 응답을 불러오는 중이에요");
+        return Promise.all([kvGet(ownResponseKey()), loadResponses(state.currentEvent.id)])
+          .then(function (results) {
+            state.selected = {};
+            state.note = "";
+            state.hasSubmitted = false;
+            if (results[0]) {
+              try {
+                var own = JSON.parse(results[0]);
+                (own.slots || []).forEach(function (s) { state.selected[s] = true; });
+                state.note = typeof own.note === "string" ? own.note : "";
+                state.hasSubmitted = true;
+              } catch (e) { /* 무시 */ }
+            }
+            state.responses = results[1];
+            renderFriend();
+          })
+          .catch(function () {
+            renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-friend");
+          });
+      }
+      function selectedList() {
+        return Object.keys(state.selected).filter(function (k) { return state.selected[k]; });
+      }
+      function renderFriend(notice) {
+        state.view = "friend";
+        var ev = state.currentEvent;
+        var cands = candidatesOf(ev);
+        var count = selectedList().length;
+        var html =
+          "<h1>" + esc(ev.name) + "</h1>" +
+          '<p class="sub" style="margin-bottom:16px">' + esc(eventSummary(ev)) + "</p>" +
+          '<div class="top-row" style="margin-bottom:20px"><span class="who">' + esc(state.friend.name) + "님으로 입력 중</span>" +
+          '<button class="link-btn" data-action="friend-logout">다른 사람으로 입력</button></div>' +
+          (notice ? '<div class="success-box">' + esc(notice) + "</div>" : "") +
+          '<div class="card"><div class="top-row"><h2>가능한 시간을 골라주세요</h2>' +
+          '<span class="badge" id="selected-count">' + count + "개 선택</span></div>" +
+          '<p class="sub" style="margin-bottom:8px">날짜마다 점심, 저녁 중 가능한 쪽을 눌러주세요. 둘 다 가능하면 둘 다 눌러주세요.</p>' +
+          '<div class="btn-row" style="margin-bottom:8px">' +
+          '<button class="btn secondary small-btn" data-action="select-all">전부 가능해요</button>' +
+          '<button class="btn secondary small-btn" data-action="select-none">전부 안 돼요</button></div>' +
+          slotHeadHTML();
+        cands.forEach(function (c) {
+          html += '<div class="slot-row">' + dateCellHTML(c);
+          SLOT_DEFS.forEach(function (sd) {
+            var key = c.id + "|" + sd.id;
+            var on = !!state.selected[key];
+            html += '<button type="button" class="toggle" data-action="toggle-slot" data-slot="' + esc(key) + '" aria-pressed="' + on + '" aria-label="' +
+              esc(c.label + " " + sd.label) + '">' + (sd.id === "lunch" ? SUN_SVG : MOON_SVG) + sd.label +
+              '<span class="check">✓</span></button>';
+          });
+          html += "</div>";
+        });
+        html += '<label class="field" style="margin:18px 0 0"><span>비고 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
+          '<textarea id="friend-note" maxlength="200" placeholder="예: 이날은 서울은 안 되고 안양만 돼요">' + esc(state.note) + "</textarea></label>" +
+          '<p class="small" style="margin-top:6px">적어두면 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
+          "</div>" +
+          '<h2 class="section-title">모두의 응답</h2>' +
+          '<p class="sub" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요.</p>' +
+          '<div class="stack" id="friend-results">' +
+          resultsHTML(ev, state.responses, state.friend.name) +
+          respondentsHTML(state.responses, false) +
+          '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
+          "</div>" +
+          '<div class="sticky-bar"><button class="btn" data-action="submit-response">' +
+          (state.hasSubmitted ? "수정해서 다시 제출하기" : "제출하기") + "</button></div>";
+        app.innerHTML = html;
+      }
+      function submitResponse() {
+        var slots = selectedList();
+        var noteInput = document.getElementById("friend-note");
+        state.note = noteInput ? noteInput.value.trim().slice(0, 200) : state.note;
+        var payload = JSON.stringify({
+          name: state.friend.name,
+          slots: slots,
+          note: state.note,
+          updatedAt: Date.now()
+        });
+        var btn = app.querySelector('[data-action="submit-response"]');
+        if (btn) btn.disabled = true;
+        kvSet(ownResponseKey(), payload).then(function () {
+          state.hasSubmitted = true;
+          return loadResponses(state.currentEvent.id);
+        }).then(function (responses) {
+          state.responses = responses;
+          renderFriend("제출됐어요. 아래에서 모두의 응답과 가장 많이 겹치는 시간을 확인할 수 있어요.");
+          var target = document.getElementById("friend-results");
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }).catch(function () {
+          if (btn) btn.disabled = false;
+          toast("제출에 실패했어요. 연결을 확인하고 다시 시도해주세요");
+        });
+      }
+
+      /* ---------- global actions ---------- */
+      app.addEventListener("click", function (e) {
+        var tapInput = e.target.closest("[data-select-on-tap]");
+        if (tapInput) tapInput.select();
+        var el = e.target.closest("[data-action]");
+        if (!el) return;
+        var action = el.getAttribute("data-action");
+
+        if (action === "retry-admin") { bootAdmin(); }
+        else if (action === "retry-friend") {
+          var params = new URLSearchParams(window.location.search);
+          loadFriend(params.get("event"));
+        }
+        else if (action === "logout") {
+          sessionStorage.removeItem("yagsog-admin");
+          bootAdmin();
+        }
+        else if (action === "create-mode") {
+          state.createMode = el.getAttribute("data-mode");
+          var nameInput = document.getElementById("create-name");
+          var keptName = nameInput ? nameInput.value : "";
+          renderAdmin();
+          var restored = document.getElementById("create-name");
+          if (restored) restored.value = keptName;
+        }
+        else if (action === "create-weekday") {
+          var wd = Number(el.getAttribute("data-wd"));
+          var idx = state.createWeekdays.indexOf(wd);
+          if (idx === -1) state.createWeekdays.push(wd); else state.createWeekdays.splice(idx, 1);
+          el.setAttribute("aria-pressed", idx === -1 ? "true" : "false");
+        }
+        else if (action === "copy-link") {
+          var link = shareLink(el.getAttribute("data-id"));
+          copyText(link).then(function () {
+            toast("공유 링크가 복사됐어요. 친구들에게 보내주세요");
+          }, function () {
+            toast("복사가 안 됐어요. 링크를 길게 눌러 직접 복사해주세요");
+          });
+        }
+        else if (action === "view-results") { openResults(el.getAttribute("data-id")); }
+        else if (action === "back-admin") { loadAdmin(); }
+        else if (action === "refresh-results") { openResults(state.currentEvent.id); }
+        else if (action === "delete-event") {
+          var eventId = el.getAttribute("data-id");
+          var eventName = el.getAttribute("data-name");
+          confirmModal("약속을 삭제할까요?",
+            "“" + eventName + "” 약속과 친구들의 응답이 모두 삭제돼요. 공유한 링크도 더 이상 열리지 않아요.",
+            "삭제하기").then(function (ok) {
+            if (!ok) return;
+            renderLoading("삭제하는 중이에요");
+            kvList("resp:" + eventId + ":").then(function (rows) {
+              var chain = Promise.resolve();
+              rows.forEach(function (row) {
+                chain = chain.then(function () { return kvDelete(row[0]); });
+              });
+              return chain;
+            }).then(function () {
+              return kvDelete("event:" + eventId);
+            }).then(function () {
+              toast("약속이 삭제됐어요");
+              return loadAdmin();
+            }).catch(function () {
+              toast("삭제에 실패했어요. 다시 시도해주세요");
+              loadAdmin();
+            });
+          });
+        }
+        else if (action === "delete-response") {
+          var key = el.getAttribute("data-key");
+          var rname = el.getAttribute("data-name");
+          confirmModal("응답을 삭제할까요?",
+            rname + "님의 응답이 삭제돼요. 본인이 링크로 다시 입력할 수는 있어요.",
+            "삭제하기").then(function (ok) {
+            if (!ok) return;
+            kvDelete(key).then(function () {
+              toast("응답이 삭제됐어요");
+              return openResults(state.currentEvent.id);
+            }).catch(function () {
+              toast("삭제에 실패했어요. 다시 시도해주세요");
+            });
+          });
+        }
+        else if (action === "friend-logout") {
+          sessionStorage.removeItem(friendSessionKey(state.currentEvent.id));
+          state.friend = null;
+          state.selected = {};
+          state.note = "";
+          renderFriendLogin();
+        }
+        else if (action === "toggle-slot") {
+          var slot = el.getAttribute("data-slot");
+          state.selected[slot] = !state.selected[slot];
+          el.setAttribute("aria-pressed", state.selected[slot] ? "true" : "false");
+          var counter = document.getElementById("selected-count");
+          if (counter) counter.textContent = selectedList().length + "개 선택";
+        }
+        else if (action === "select-all" || action === "select-none") {
+          var on = action === "select-all";
+          candidatesOf(state.currentEvent).forEach(function (c) {
+            SLOT_DEFS.forEach(function (sd) { state.selected[c.id + "|" + sd.id] = on; });
+          });
+          app.querySelectorAll(".toggle").forEach(function (t) {
+            t.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          var counter2 = document.getElementById("selected-count");
+          if (counter2) counter2.textContent = selectedList().length + "개 선택";
+        }
+        else if (action === "submit-response") { submitResponse(); }
+        else if (action === "refresh-friend") {
+          var noteEl = document.getElementById("friend-note");
+          if (noteEl) state.note = noteEl.value;
+          loadResponses(state.currentEvent.id).then(function (responses) {
+            state.responses = responses;
+            renderFriend();
+            toast("최신 응답으로 새로고침했어요");
+          }).catch(function () {
+            toast("새로고침에 실패했어요");
+          });
+        }
+      });
+
+      /* ---------- boot ---------- */
+      function bootAdmin() {
+        renderLoading("확인하는 중이에요");
+        kvGet("admin:passhash").then(function (stored) {
+          if (!stored) { renderAdminSetup(); return; }
+          if (sessionStorage.getItem("yagsog-admin") === stored) { loadAdmin(); return; }
+          renderAdminLogin();
+        }).catch(function () {
+          renderError("연결하지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
+        });
+      }
+      var params = new URLSearchParams(window.location.search);
+      var eventParam = params.get("event");
+      if (eventParam) {
+        loadFriend(eventParam);
+      } else {
+        bootAdmin();
+      }
+    </script>
+  </body>
+</html>
