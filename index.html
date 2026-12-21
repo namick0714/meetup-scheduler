@@ -156,8 +156,8 @@
       .slot-date .sat { color: var(--blue); }
       .slot-date .sun { color: var(--red); }
       .toggle {
-        min-height: 52px; border-radius: 16px; border: 1.5px solid #c7dbfd;
-        background: var(--blue-soft); font: inherit; font-size: 15px; font-weight: 700; color: var(--blue-dark);
+        min-height: 52px; border-radius: 16px; border: 1.5px solid var(--green);
+        background: var(--green); font: inherit; font-size: 15px; font-weight: 700; color: #fff;
         cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
         transition: background .12s ease, color .12s ease, border-color .12s ease;
       }
@@ -165,13 +165,109 @@
       .toggle .mark-check { font-weight: 800; }
       .toggle .mark-x { display: none; color: var(--red); font-weight: 800; }
       .toggle[aria-pressed="true"] {
-        background: repeating-linear-gradient(45deg, #f2f4f6 0 8px, #e7ebee 8px 16px);
-        border-color: var(--line); color: var(--faint);
+        background: repeating-linear-gradient(45deg, #fdf0f0 0 8px, #fbe3e4 8px 16px);
+        border-color: #f3c2c4; color: var(--red);
       }
-      .toggle[aria-pressed="true"] svg { opacity: .55; }
+      .toggle[aria-pressed="true"] svg { opacity: .7; }
       .toggle[aria-pressed="true"] .toggle-label { text-decoration: line-through; }
       .toggle[aria-pressed="true"] .mark-check { display: none; }
       .toggle[aria-pressed="true"] .mark-x { display: inline; }
+      /* tabs */
+      .tabs {
+        display: flex; background: var(--gray-bg); border-radius: 16px; padding: 4px; gap: 4px;
+        margin-bottom: 18px; position: sticky; top: 8px; z-index: 20;
+        box-shadow: 0 2px 10px rgba(25,31,40,.06);
+      }
+      .tabs button {
+        flex: 1; min-height: 48px; border: 0; border-radius: 13px; background: transparent;
+        font: inherit; font-size: 15.5px; font-weight: 700; color: var(--sub); cursor: pointer;
+        padding: 0 6px;
+      }
+      .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.1); }
+      .tabs button .tab-count { color: var(--blue); font-size: 13.5px; margin-left: 2px; }
+      /* calendar */
+      .cal-card { padding: 18px 14px; }
+      .cal-month + .cal-month { margin-top: 26px; }
+      .cal-month-title { font-size: 16.5px; font-weight: 800; letter-spacing: -0.01em; margin: 0 2px 10px; }
+      .cal-weekhead, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+      .cal-weekhead { margin-bottom: 6px; }
+      .cal-weekhead span { text-align: center; font-size: 12px; font-weight: 700; color: var(--faint); }
+      .cal-weekhead .sun { color: var(--red); }
+      .cal-weekhead .sat { color: var(--blue); }
+      .cal-day {
+        min-height: 92px; border: 1px solid var(--line); border-radius: 12px;
+        padding: 4px 3px 5px; display: flex; flex-direction: column; gap: 4px; background: #fff;
+        min-width: 0;
+      }
+      .cal-day.blank { border-color: transparent; background: transparent; }
+      .cal-day.dim { background: #fafbfc; border-color: #eef0f2; }
+      .cal-date { font-size: 13px; font-weight: 700; line-height: 1.25; padding: 0 2px; }
+      .cal-day.dim .cal-date { color: #c3cad2; font-weight: 600; }
+      .cal-date.sun { color: var(--red); }
+      .cal-date.sat { color: var(--blue); }
+      .cal-day.dim .cal-date.sun, .cal-day.dim .cal-date.sat { color: #c3cad2; }
+      .cal-slot {
+        flex: 1; min-height: 34px; border: 0; border-radius: 8px; padding: 2px 1px;
+        font: inherit; cursor: pointer; min-width: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+        line-height: 1.2; transition: background .12s ease, color .12s ease;
+      }
+      .cal-slot .slot-name { font-size: 11px; font-weight: 700; white-space: nowrap; letter-spacing: -0.02em; }
+      .cal-slot .cal-mark { font-size: 12px; font-weight: 800; line-height: 1.15; }
+      .cal-slot[aria-pressed="false"] { background: var(--green); color: #fff; }
+      .cal-slot[aria-pressed="true"] {
+        background: repeating-linear-gradient(45deg, #fdf0f0 0 7px, #fbe3e4 7px 14px);
+        color: var(--red); box-shadow: inset 0 0 0 1px #f3c2c4;
+      }
+      .cal-slot[aria-pressed="true"] .slot-name { text-decoration: line-through; }
+      .cal-slot .mark-x { display: none; }
+      .cal-slot[aria-pressed="true"] .mark-check { display: none; }
+      .cal-slot[aria-pressed="true"] .mark-x { display: inline; }
+      .cal-slot.heat { cursor: pointer; }
+      .cal-slot.heat .heat-count { font-size: 10.5px; font-weight: 700; white-space: nowrap; letter-spacing: -0.03em; }
+      .cal-slot.heat .heat-pct { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+      .cal-slot.heat.selected { box-shadow: inset 0 0 0 2px var(--ink); }
+      .mine-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--sub); }
+      .mine-legend .swatch {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 22px; height: 22px; border-radius: 7px; margin-right: 6px; vertical-align: -6px;
+        font-size: 12px; font-weight: 800;
+      }
+      .mine-legend .swatch.on { background: var(--green); color: #fff; }
+      .mine-legend .swatch.off { background: #fdf0f0; color: var(--red); box-shadow: inset 0 0 0 1px #f3c2c4; }
+      .heat-legend { margin-top: 16px; }
+      .heat-legend .bar {
+        height: 12px; border-radius: 999px;
+        background: linear-gradient(90deg, hsl(0,75%,90%) 0%, hsl(25,80%,72%) 25%, hsl(50,85%,64%) 50%, hsl(95,60%,50%) 75%, hsl(140,75%,38%) 100%);
+      }
+      .heat-legend .labels {
+        display: flex; justify-content: space-between; margin-top: 5px;
+        font-size: 11.5px; font-weight: 700; color: var(--faint);
+      }
+      .heat-detail {
+        margin-top: 16px; background: var(--gray-bg); border-radius: 16px; padding: 16px;
+      }
+      .heat-detail .detail-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 10px; }
+      .heat-detail .detail-label { font-size: 12.5px; font-weight: 800; margin: 10px 0 6px; }
+      .heat-detail .detail-label:first-of-type { margin-top: 0; }
+      .heat-detail .detail-label.ok { color: #00754d; }
+      .heat-detail .detail-label.no { color: var(--red); }
+      .name-tag.no { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1px #f3c2c4; }
+      .heat-wide {
+        border: 0; font: inherit; cursor: pointer; text-align: left; width: 100%;
+        border-radius: 16px; padding: 10px 12px; min-height: 64px;
+        display: flex; flex-direction: column; justify-content: center; gap: 2px;
+      }
+      .heat-wide .count { font-size: 16px; font-weight: 800; }
+      .heat-wide .pct { font-size: 12.5px; font-weight: 700; opacity: .85; }
+      .heat-wide.selected { box-shadow: inset 0 0 0 2px var(--ink); }
+      @media (max-width: 420px) {
+        .cal-card { padding: 16px 10px; }
+        .cal-day { min-height: 88px; border-radius: 10px; padding: 3px 2px 4px; }
+        .cal-grid, .cal-weekhead { gap: 3px; }
+        .cal-date { font-size: 12px; }
+        .cal-slot { min-height: 33px; border-radius: 7px; }
+      }
       .bulk {
         background: var(--gray-bg); border-radius: 16px; padding: 16px;
         margin: 14px 0 18px;
@@ -195,6 +291,7 @@
       .btn.btn-available:hover { background: var(--blue-soft); }
       .bulk-actions .btn:disabled { background: #d7dce1; color: #fff; cursor: default; }
       .toggle:focus-visible, .weekday-chip:focus-visible, .chip:focus-visible,
+      .cal-slot:focus-visible, .tabs button:focus-visible, .heat-wide:focus-visible,
       .segmented button:focus-visible, .btn:focus-visible, .link-btn:focus-visible {
         outline: 2px solid var(--blue); outline-offset: 2px;
       }
@@ -298,6 +395,8 @@
         bulkSlot: "all",
         note: "",
         hasSubmitted: false,
+        friendTab: "input",
+        selectedHeat: null,
         createMode: "date",
         createWeekdays: [6, 0],
         busy: false
@@ -513,16 +612,155 @@
         var cls = cand.wd === 0 ? "sun" : (cand.wd === 6 ? "sat" : "");
         return '<div class="slot-date"><strong>' + esc(cand.label) + '</strong><span class="' + cls + '">' + esc(cand.sub) + "</span></div>";
       }
-      function resultsHTML(ev, responses, myName) {
-        var cands = candidatesOf(ev);
-        var total = responses.length;
-        var cells = {}; // "candId|slot" -> [names]
+      /* ---------- calendar + heatmap ---------- */
+      function slotShortLabel(slotId) { return slotId === "lunch" ? "낮" : "저녁"; }
+      function heatStyle(count, total) {
+        if (!total) return "background:#f2f4f6;color:#8b95a1";
+        var pct = count / total * 100;
+        var hue = pct <= 50 ? pct : 50 + (pct - 50) * 1.8;
+        var light = 90 - pct * 0.52;
+        var color = pct >= 72 ? "#ffffff" : "#191f28";
+        return "background:hsl(" + Math.round(hue) + ",75%," + Math.round(light) + "%);color:" + color;
+      }
+      function heatLegendHTML() {
+        return '<div class="heat-legend"><div class="bar" aria-hidden="true"></div>' +
+          '<div class="labels"><span>0% 가능</span><span>50%</span><span>100% 전원 가능</span></div>' +
+          '<p class="small" style="margin-top:6px">색이 진한 초록일수록 가능한 사람이 많고, 붉을수록 적어요. 칸을 누르면 누가 되는지 볼 수 있어요.</p></div>';
+      }
+      function mineLegendHTML() {
+        return '<div class="mine-legend">' +
+          '<span><span class="swatch on" aria-hidden="true">✓</span>가능해요 (기본)</span>' +
+          '<span><span class="swatch off" aria-hidden="true">✕</span>안 돼요</span></div>';
+      }
+      function cellsOf(responses) {
+        var cells = {};
         responses.forEach(function (r) {
           r.slots.forEach(function (s) {
             if (!cells[s]) cells[s] = [];
-            if (cells[s].indexOf(r.name) === -1) cells[s].push(r.name);
+            cells[s].push(r.name);
           });
         });
+        return cells;
+      }
+      function ensureSelectedHeat(ev, responses) {
+        var cands = candidatesOf(ev);
+        if (!cands.length) { state.selectedHeat = null; return; }
+        var valid = state.selectedHeat && cands.some(function (c) { return c.id === state.selectedHeat.candId; }) &&
+          SLOT_DEFS.some(function (sd) { return sd.id === state.selectedHeat.slotId; });
+        if (valid) return;
+        var cells = cellsOf(responses);
+        var bestKey = cands[0].id + "|" + SLOT_DEFS[0].id, best = -1;
+        cands.forEach(function (c) {
+          SLOT_DEFS.forEach(function (sd) {
+            var n = (cells[c.id + "|" + sd.id] || []).length;
+            if (n > best) { best = n; bestKey = c.id + "|" + sd.id; }
+          });
+        });
+        var parts = bestKey.split("|");
+        state.selectedHeat = { candId: parts[0], slotId: parts[1] };
+      }
+      function heatDetailHTML(ev, responses, myName) {
+        if (!state.selectedHeat) return "";
+        var cands = candidatesOf(ev);
+        var cand = null;
+        cands.forEach(function (c) { if (c.id === state.selectedHeat.candId) cand = c; });
+        if (!cand) return "";
+        var slotDef = state.selectedHeat.slotId === "lunch" ? SLOT_DEFS[0] : SLOT_DEFS[1];
+        var key = cand.id + "|" + slotDef.id;
+        var when = ev.mode === "weekday"
+          ? cand.label + " " + slotDef.label
+          : cand.label + " (" + WEEKDAYS[cand.wd] + ") " + slotDef.label;
+        var total = responses.length;
+        if (!total) {
+          return '<div class="heat-detail"><p class="detail-title">' + esc(when) + "</p>" +
+            '<p class="sub">아직 응답자가 없어요. 응답이 들어오면 가능한 사람과 안 되는 사람을 여기서 볼 수 있어요.</p></div>';
+        }
+        var okNames = [], noNames = [];
+        responses.forEach(function (r) {
+          if (r.slots.indexOf(key) !== -1) okNames.push(r.name); else noNames.push(r.name);
+        });
+        var pct = Math.round(okNames.length / total * 100);
+        function tags(names, cls) {
+          if (!names.length) return '<p class="small">없어요</p>';
+          return '<span class="names" style="display:flex;flex-wrap:wrap;gap:4px">' + names.map(function (n) {
+            return '<span class="name-tag' + cls + (myName && n === myName && !cls ? " me" : "") + '">' + esc(n) + "</span>";
+          }).join("") + "</span>";
+        }
+        return '<div class="heat-detail"><p class="detail-title">' + esc(when) + " · " +
+          okNames.length + "/" + total + "명 가능 (" + pct + "%)" +
+          (okNames.length === total ? ' <span style="color:var(--green)">전원 가능</span>' : "") + "</p>" +
+          '<p class="detail-label ok">가능해요 ' + okNames.length + "명</p>" + tags(okNames, "") +
+          '<p class="detail-label no">안 돼요 ' + noNames.length + "명</p>" + tags(noNames, " no") +
+          "</div>";
+      }
+      function calendarHTML(ev, mode, responses) {
+        var cands = candidatesOf(ev);
+        var candMap = {};
+        cands.forEach(function (c) { candMap[c.id] = c; });
+        var cells = mode === "heat" ? cellsOf(responses) : {};
+        var total = responses ? responses.length : 0;
+        var start = parseISODate(ev.start), end = parseISODate(ev.end);
+        var html = "";
+        var y = start.getFullYear(), m = start.getMonth();
+        while (y < end.getFullYear() || (y === end.getFullYear() && m <= end.getMonth())) {
+          html += '<section class="cal-month"><h3 class="cal-month-title">' + y + "년 " + (m + 1) + '월</h3>' +
+            '<div class="cal-weekhead" aria-hidden="true">' +
+            WEEKDAYS.map(function (w, i) {
+              return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + "</span>";
+            }).join("") + "</div>" +
+            '<div class="cal-grid">';
+          var first = new Date(y, m, 1);
+          var daysInMonth = new Date(y, m + 1, 0).getDate();
+          var i, d;
+          for (i = 0; i < first.getDay(); i++) html += '<div class="cal-day blank" aria-hidden="true"></div>';
+          for (d = 1; d <= daysInMonth; d++) {
+            var date = new Date(y, m, d);
+            var id = toISODate(date);
+            var cand = candMap[id];
+            var wdCls = date.getDay() === 0 ? " sun" : (date.getDay() === 6 ? " sat" : "");
+            if (!cand) {
+              html += '<div class="cal-day dim" aria-hidden="true"><span class="cal-date' + wdCls + '">' + d + "</span></div>";
+              continue;
+            }
+            html += '<div class="cal-day"><span class="cal-date' + wdCls + '">' + d + "</span>";
+            SLOT_DEFS.forEach(function (sd) {
+              var key = cand.id + "|" + sd.id;
+              var baseLabel = cand.label + " " + sd.label;
+              if (mode === "mine") {
+                var off = !!state.unavailable[key];
+                html += '<button type="button" class="cal-slot" data-action="toggle-slot" data-slot="' + esc(key) +
+                  '" data-label="' + esc(baseLabel) + '" aria-pressed="' + off + '" aria-label="' +
+                  esc(baseLabel + (off ? ", 안 돼요로 표시됨" : ", 가능해요")) + '">' +
+                  '<span class="slot-name">' + slotShortLabel(sd.id) + "</span>" +
+                  '<span class="cal-mark mark-check" aria-hidden="true">✓</span>' +
+                  '<span class="cal-mark mark-x" aria-hidden="true">✕</span></button>';
+              } else {
+                var n = (cells[key] || []).length;
+                var pct = total ? Math.round(n / total * 100) : 0;
+                var selected = state.selectedHeat && state.selectedHeat.candId === cand.id && state.selectedHeat.slotId === sd.id;
+                html += '<button type="button" class="cal-slot heat' + (selected ? " selected" : "") +
+                  '" data-action="heat-cell" data-cand="' + esc(cand.id) + '" data-slotid="' + sd.id +
+                  '" style="' + heatStyle(n, total) + '" aria-label="' +
+                  esc(total ? baseLabel + ", 응답자 " + total + "명 중 " + n + "명 가능, " + pct + "%" : baseLabel + ", 아직 응답 없음") + '">' +
+                  '<span class="heat-count">' + slotShortLabel(sd.id) + (total ? " " + n + "/" + total : " –") + "</span>" +
+                  '<span class="heat-pct">' + (total ? pct + "%" : "응답 없음") + "</span></button>";
+              }
+            });
+            html += "</div>";
+          }
+          var trailing = (7 - ((first.getDay() + daysInMonth) % 7)) % 7;
+          for (i = 0; i < trailing; i++) html += '<div class="cal-day blank" aria-hidden="true"></div>';
+          html += "</div></section>";
+          m++;
+          if (m > 11) { m = 0; y++; }
+        }
+        return html;
+      }
+      function resultsHTML(ev, responses, myName) {
+        var cands = candidatesOf(ev);
+        var total = responses.length;
+        var cells = cellsOf(responses);
+        ensureSelectedHeat(ev, responses);
         var best = 0;
         cands.forEach(function (c) {
           SLOT_DEFS.forEach(function (sd) {
@@ -540,9 +778,7 @@
           cands.forEach(function (c) {
             SLOT_DEFS.forEach(function (sd) {
               var names = cells[c.id + "|" + sd.id] || [];
-              if (names.length === best && best > 0) {
-                bestCells.push({ cand: c, slot: sd, names: names });
-              }
+              if (names.length === best && best > 0) bestCells.push({ cand: c, slot: sd, names: names });
             });
           });
           html += '<div class="recommend"><div class="label">가장 많이 겹치는 시간</div>';
@@ -554,7 +790,7 @@
                 ? b.cand.label + " " + b.slot.label
                 : b.cand.label + " (" + WEEKDAYS[b.cand.wd] + ") " + b.slot.label;
               html += '<p class="best">' + esc(when) +
-                ' <span style="color:var(--blue)">' + best + "/" + total + "명</span>" +
+                ' <span style="color:var(--blue)">' + best + "/" + total + "명 · " + Math.round(best / total * 100) + "%</span>" +
                 (best === total ? ' <span style="color:var(--green)">전원 가능</span>' : "") + "</p>";
             });
             if (bestCells.length > 3) {
@@ -563,24 +799,32 @@
           }
           html += "</div>";
         }
-        html += '<div class="card"><h2 style="margin-bottom:12px">날짜별 가능한 사람</h2>' + slotHeadHTML();
-        cands.forEach(function (c) {
-          html += '<div class="slot-row">' + dateCellHTML(c);
-          SLOT_DEFS.forEach(function (sd) {
-            var names = cells[c.id + "|" + sd.id] || [];
-            var cls = "result-cell" + (total > 0 && names.length === total ? " all" : "") + (names.length === 0 ? " empty" : "");
-            html += '<div class="' + cls + '"><span class="count">' + names.length + "<small> / " + total + "명</small>" +
-              (total > 0 && names.length === total ? ' <small style="color:var(--green)">전원 가능</small>' : "") + "</span>";
-            if (names.length) {
-              html += '<span class="names">' + names.map(function (n) {
-                return '<span class="name-tag' + (myName && n === myName ? " me" : "") + '">' + esc(n) + "</span>";
-              }).join("") + "</span>";
-            }
+        html += '<div class="card cal-card"><h2>' + (ev.mode === "weekday" ? "요일별 가능 비율" : "달력으로 보는 가능 비율") + "</h2>" +
+          '<p class="sub" style="margin-bottom:14px">' +
+          (total ? "응답자 " + total + "명 중 몇 명이 가능한지 색으로 표시해요." : "아직 응답자가 0명이에요. 응답이 들어오면 칸 색이 가능 비율만큼 진해져요.") +
+          "</p>";
+        if (ev.mode === "weekday") {
+          html += slotHeadHTML();
+          cands.forEach(function (c) {
+            html += '<div class="slot-row">' + dateCellHTML(c);
+            SLOT_DEFS.forEach(function (sd) {
+              var names = cells[c.id + "|" + sd.id] || [];
+              var pct = total ? Math.round(names.length / total * 100) : 0;
+              var selected = state.selectedHeat && state.selectedHeat.candId === c.id && state.selectedHeat.slotId === sd.id;
+              html += '<button type="button" class="heat-wide' + (selected ? " selected" : "") +
+                '" data-action="heat-cell" data-cand="' + esc(c.id) + '" data-slotid="' + sd.id +
+                '" style="' + heatStyle(names.length, total) + '" aria-label="' +
+                esc(c.label + " " + sd.label + (total ? ", 응답자 " + total + "명 중 " + names.length + "명 가능, " + pct + "%" : ", 아직 응답 없음")) + '">' +
+                '<span class="count">' + (total ? names.length + "/" + total + "명" : "응답 없음") + "</span>" +
+                '<span class="pct">' + sd.label + (total ? " · " + pct + "% 가능" : "") + "</span></button>";
+            });
             html += "</div>";
           });
-          html += "</div>";
-        });
-        html += "</div>";
+        } else {
+          html += calendarHTML(ev, "heat", responses);
+        }
+        html += heatLegendHTML() +
+          '<div id="heat-detail">' + heatDetailHTML(ev, responses, myName) + "</div></div>";
         return html;
       }
       function respondentsHTML(responses, admin) {
@@ -884,6 +1128,7 @@
           state.currentEvent = ev;
           return loadResponses(eventId, ev).then(function (responses) {
             state.responses = responses;
+            state.selectedHeat = null;
             renderAdminResults();
           });
         }).catch(function () {
@@ -900,6 +1145,7 @@
           '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">친구들에게 보낼 링크</h3>' +
           '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
           '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div></div>' +
+          tabsHTML("all", state.responses.length, false) +
           '<div class="stack">' +
           resultsHTML(ev, state.responses, null) +
           respondentsHTML(state.responses, true) +
@@ -974,6 +1220,8 @@
             state.bulkSlot = "all";
             state.note = "";
             state.hasSubmitted = false;
+            state.friendTab = "input";
+            state.selectedHeat = null;
             if (results[0]) {
               try {
                 var own = JSON.parse(results[0]);
@@ -1030,7 +1278,7 @@
         return { keys: keys, days: days };
       }
       function syncToggleUI() {
-        app.querySelectorAll(".toggle").forEach(function (t) {
+        app.querySelectorAll("[data-action='toggle-slot']").forEach(function (t) {
           var on = !!state.unavailable[t.getAttribute("data-slot")];
           t.setAttribute("aria-pressed", on ? "true" : "false");
           t.setAttribute("aria-label",
@@ -1074,20 +1322,44 @@
         toast(bulkWeekdayNames() + "요일 " + bulkSlotLabel() + " " + targets.keys.length + "칸을 " +
           (makeUnavailable ? "안 돼요로 표시했어요" : "돼요로 되돌렸어요"));
       }
+      function tabsHTML(active, responseCount, includeInput) {
+        var html = '<div class="tabs" role="tablist" aria-label="화면 구분">';
+        if (includeInput) {
+          html += '<button type="button" role="tab" data-action="friend-tab" data-tab="input" aria-selected="' +
+            (active === "input") + '">내 입력</button>';
+        }
+        html += '<button type="button" role="tab"' + (includeInput ? ' data-action="friend-tab" data-tab="all"' : "") +
+          ' aria-selected="' + (active === "all") + '">모두의 응답<span class="tab-count">' + responseCount + "명</span></button></div>";
+        return html;
+      }
       function renderFriend(notice) {
         state.view = "friend";
         var ev = state.currentEvent;
         var cands = candidatesOf(ev);
         var count = unavailableList().length;
+        var tab = state.friendTab === "all" ? "all" : "input";
         var html =
           "<h1>" + esc(ev.name) + "</h1>" +
           '<p class="sub" style="margin-bottom:16px">' + esc(eventSummary(ev)) + "</p>" +
-          '<div class="top-row" style="margin-bottom:20px"><span class="who">' + esc(state.friend.name) + "님으로 입력 중</span>" +
+          '<div class="top-row" style="margin-bottom:16px"><span class="who">' + esc(state.friend.name) + "님으로 입력 중</span>" +
           '<button class="link-btn" data-action="friend-logout">다른 사람으로 입력</button></div>' +
           (notice ? '<div class="success-box">' + esc(notice) + "</div>" : "") +
-          '<div class="card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
+          tabsHTML(tab, state.responses.length, true);
+        if (tab === "all") {
+          html += '<p class="sub" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
+            '<div class="stack" id="friend-results">' +
+            resultsHTML(ev, state.responses, state.friend.name) +
+            respondentsHTML(state.responses, false) +
+            '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
+            '<button class="btn" data-action="friend-tab" data-tab="input">내 입력으로 돌아가기</button>' +
+            "</div>";
+          app.innerHTML = html;
+          return;
+        }
+        html += '<div class="card cal-card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
           '<span class="badge" id="unavailable-count">' + (count === 0 ? "전부 돼요" : "안 돼요 " + count + "개") + "</span></div>" +
-          '<p class="sub">기본은 전부 가능해요. 안 되는 칸만 눌러서 ✕ 표시해주세요. 다시 누르면 가능으로 돌아와요.</p>' +
+          '<p class="sub">기본은 전부 가능해요. 달력 칸에서 안 되는 낮·저녁만 눌러 빨갛게 바꿔주세요. 다시 누르면 초록(가능)으로 돌아와요.</p>' +
+          mineLegendHTML() +
           '<div class="bulk">' +
           "<h3>한 번에 정하기</h3>" +
           '<p class="small">요일과 시간대를 고르고 버튼을 누르면 한 번에 바뀌어요.</p>' +
@@ -1109,36 +1381,33 @@
           '<button type="button" class="btn btn-unavailable" data-action="bulk-unavailable">안 돼요</button>' +
           '<button type="button" class="btn btn-available" data-action="bulk-available">돼요</button>' +
           "</div></div>" +
-          '<div class="btn-row" style="margin-bottom:8px">' +
+          '<div class="btn-row" style="margin-bottom:14px">' +
           '<button class="btn secondary small-btn" data-action="all-available">전부 돼요로 되돌리기</button>' +
-          '<button class="btn secondary small-btn" data-action="all-unavailable">전부 안 돼요</button></div>' +
-          slotHeadHTML();
-        cands.forEach(function (c) {
-          html += '<div class="slot-row">' + dateCellHTML(c);
-          SLOT_DEFS.forEach(function (sd) {
-            var key = c.id + "|" + sd.id;
-            var off = !!state.unavailable[key];
-            var baseLabel = c.label + " " + sd.label;
-            html += '<button type="button" class="toggle" data-action="toggle-slot" data-slot="' + esc(key) +
-              '" data-label="' + esc(baseLabel) + '" aria-pressed="' + off + '" aria-label="' +
-              esc(baseLabel + (off ? ", 안 돼요로 표시됨" : ", 가능해요")) + '">' +
-              (sd.id === "lunch" ? SUN_SVG : MOON_SVG) +
-              '<span class="toggle-label">' + sd.label + "</span>" +
-              '<span class="mark-check" aria-hidden="true">✓</span>' +
-              '<span class="mark-x" aria-hidden="true">✕</span></button>';
+          '<button class="btn secondary small-btn" data-action="all-unavailable">전부 안 돼요</button></div>';
+        if (ev.mode === "weekday") {
+          html += slotHeadHTML();
+          cands.forEach(function (c) {
+            html += '<div class="slot-row">' + dateCellHTML(c);
+            SLOT_DEFS.forEach(function (sd) {
+              var key = c.id + "|" + sd.id;
+              var off = !!state.unavailable[key];
+              var baseLabel = c.label + " " + sd.label;
+              html += '<button type="button" class="toggle" data-action="toggle-slot" data-slot="' + esc(key) +
+                '" data-label="' + esc(baseLabel) + '" aria-pressed="' + off + '" aria-label="' +
+                esc(baseLabel + (off ? ", 안 돼요로 표시됨" : ", 가능해요")) + '">' +
+                (sd.id === "lunch" ? SUN_SVG : MOON_SVG) +
+                '<span class="toggle-label">' + sd.label + "</span>" +
+                '<span class="mark-check" aria-hidden="true">✓</span>' +
+                '<span class="mark-x" aria-hidden="true">✕</span></button>';
+            });
+            html += "</div>";
           });
-          html += "</div>";
-        });
+        } else {
+          html += calendarHTML(ev, "mine", null);
+        }
         html += '<label class="field" style="margin:18px 0 0"><span>비고 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<textarea id="friend-note" maxlength="200" placeholder="예: 이날은 서울은 안 되고 안양만 돼요">' + esc(state.note) + "</textarea></label>" +
-          '<p class="small" style="margin-top:6px">적어두면 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
-          "</div>" +
-          '<h2 class="section-title">모두의 응답</h2>' +
-          '<p class="sub" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요.</p>' +
-          '<div class="stack" id="friend-results">' +
-          resultsHTML(ev, state.responses, state.friend.name) +
-          respondentsHTML(state.responses, false) +
-          '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
+          '<p class="small" style="margin-top:6px">적어두면 모두의 응답 탭에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
           "</div>" +
           '<div class="sticky-bar"><button class="btn" data-action="submit-response">' +
           (state.hasSubmitted ? "수정해서 다시 제출하기" : "제출하기") + "</button></div>";
@@ -1164,9 +1433,10 @@
           return loadResponses(state.currentEvent.id, state.currentEvent);
         }).then(function (responses) {
           state.responses = responses;
-          renderFriend("제출됐어요. 아래에서 모두의 응답과 가장 많이 겹치는 시간을 확인할 수 있어요.");
-          var target = document.getElementById("friend-results");
-          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          state.friendTab = "all";
+          state.selectedHeat = null;
+          renderFriend("제출됐어요. 모두의 응답 탭에서 달력 색으로 가능 비율을 확인할 수 있어요.");
+          window.scrollTo(0, 0);
         }).catch(function () {
           if (btn) btn.disabled = false;
           toast("제출에 실패했어요. 연결을 확인하고 다시 시도해주세요");
@@ -1262,7 +1532,29 @@
           state.bulkWeekdays = [];
           state.bulkSlot = "all";
           state.note = "";
+          state.friendTab = "input";
+          state.selectedHeat = null;
           renderFriendLogin();
+        }
+        else if (action === "friend-tab") {
+          var noteEl2 = document.getElementById("friend-note");
+          if (noteEl2) state.note = noteEl2.value;
+          state.friendTab = el.getAttribute("data-tab") === "all" ? "all" : "input";
+          renderFriend();
+          window.scrollTo(0, 0);
+        }
+        else if (action === "heat-cell") {
+          state.selectedHeat = { candId: el.getAttribute("data-cand"), slotId: el.getAttribute("data-slotid") };
+          app.querySelectorAll("[data-action='heat-cell']").forEach(function (cell) {
+            cell.classList.toggle("selected",
+              cell.getAttribute("data-cand") === state.selectedHeat.candId &&
+              cell.getAttribute("data-slotid") === state.selectedHeat.slotId);
+          });
+          var detail = document.getElementById("heat-detail");
+          if (detail) {
+            detail.innerHTML = heatDetailHTML(state.currentEvent, state.responses,
+              state.view === "friend" && state.friend ? state.friend.name : null);
+          }
         }
         else if (action === "toggle-slot") {
           var slot = el.getAttribute("data-slot");
