@@ -454,7 +454,9 @@
         editReturnTo: "list",
         preservedUnavailable: [],
         preservedAvailable: [],
-        busy: false
+        busy: false,
+        account: null,
+        authMode: "login"
       };
 
       /* ---------- utilities ---------- */
@@ -548,20 +550,28 @@
         h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
         return "fb-" + (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
       }
-      function hashPassword(pw, forceFallback) {
+      function hashPassword(pw, forceFallback, prefix) {
+        var salt = prefix || "yagsog-admin:";
         if (!forceFallback && window.crypto && crypto.subtle && crypto.subtle.digest) {
-          var data = new TextEncoder().encode("yagsog-admin:" + pw);
+          var data = new TextEncoder().encode(salt + pw);
           return crypto.subtle.digest("SHA-256", data).then(function (buf) {
             return Array.prototype.map.call(new Uint8Array(buf), function (b) {
               return ("0" + b.toString(16)).slice(-2);
             }).join("");
           });
         }
-        return Promise.resolve(fallbackHash("yagsog-admin:" + pw));
+        return Promise.resolve(fallbackHash(salt + pw));
       }
-      function verifyPassword(pw, stored) {
+      function verifyPassword(pw, stored, prefix) {
         var forceFallback = stored && stored.indexOf("fb-") === 0;
-        return hashPassword(pw, forceFallback).then(function (h) { return h === stored; });
+        return hashPassword(pw, forceFallback, prefix).then(function (h) { return h === stored; });
+      }
+      function userKeyOf(name) { return String(name || "").trim().toLowerCase(); }
+      function userPrefix(nameKey) { return "yagsog-user:" + nameKey + ":"; }
+      function isMine(ev) {
+        if (!state.account) return false;
+        if (state.account.type === "legacy") return !ev.owner;
+        return ev.owner === state.account.key;
       }
 
       /* ---------- event model ---------- */
@@ -1040,6 +1050,59 @@
       }
 
       /* ---------- admin: auth ---------- */
+      function renderAuth(error) {
+        state.view = "auth";
+        var signup = state.authMode === "signup";
+        app.innerHTML =
+          "<h1>약속 잡기</h1>" +
+          '<p class="sub" style="margin-bottom:24px">이름과 비밀번호만으로 시작해요.<br>내 약속은 나에게만 보여요.</p>' +
+          '<div class="segmented" role="group" aria-label="로그인 또는 가입">' +
+          '<button type="button" data-action="auth-mode" data-mode="login" aria-pressed="' + (!signup) + '">로그인</button>' +
+          '<button type="button" data-action="auth-mode" data-mode="signup" aria-pressed="' + signup + '">가입하기</button></div>' +
+          '<form id="auth-form" class="card">' +
+          (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
+          '<label class="field"><span>이름</span>' +
+          '<input type="text" id="auth-name" maxlength="20" autocomplete="username" placeholder="사용할 이름"></label>' +
+          '<label class="field"><span>비밀번호</span>' +
+          '<input type="password" id="auth-pw" autocomplete="' + (signup ? "new-password" : "current-password") + '" placeholder="4자 이상"></label>' +
+          (signup ? '<label class="field"><span>비밀번호 확인</span><input type="password" id="auth-pw2" autocomplete="new-password" placeholder="한 번 더 입력해주세요"></label>' : "") +
+          '<button class="btn" type="submit">' + (signup ? "가입하고 시작하기" : "로그인") + "</button></form>" +
+          '<button class="link-btn" data-action="legacy-login" style="margin-top:14px">기존 관리자 비밀번호로 로그인</button>' +
+          '<p class="security-note">개인정보는 수집하지 않아요. 이름과 비밀번호 해시만 저장돼요. 비밀번호를 잊으면 되찾을 수 없어요. 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이라 민감한 정보는 입력하지 마세요.</p>';
+        document.getElementById("auth-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = document.getElementById("auth-name").value.trim();
+          var pw = document.getElementById("auth-pw").value;
+          var key = userKeyOf(name);
+          if (name.length < 2) return renderAuth("이름은 2자 이상으로 입력해주세요.");
+          if (/[:\/]/.test(name)) return renderAuth("이름에 콜론(:)이나 슬래시(/)는 쓸 수 없어요.");
+          if (pw.length < 4) return renderAuth("비밀번호는 4자 이상으로 정해주세요.");
+          if (signup && pw !== document.getElementById("auth-pw2").value) return renderAuth("두 비밀번호가 서로 달라요.");
+          setBusy(true);
+          kvGet("user:" + key).then(function (raw) {
+            if (signup) {
+              if (raw) { renderAuth("이미 사용 중인 이름이에요. 다른 이름을 골라주세요."); return null; }
+              return hashPassword(pw, false, userPrefix(key)).then(function (h) {
+                var rec = { name: name, passhash: h, createdAt: Date.now() };
+                return kvSet("user:" + key, JSON.stringify(rec)).then(function () {
+                  state.account = { type: "user", key: key, name: name };
+                  localStorage.setItem("yagsog-user", JSON.stringify({ key: key, name: name, passhash: h }));
+                  toast("가입됐어요. 환영해요, " + name + "님");
+                  return loadAdmin();
+                });
+              });
+            }
+            if (!raw) { renderAuth("가입되지 않은 이름이에요. 가입하기를 눌러주세요."); return null; }
+            var rec2 = JSON.parse(raw);
+            return verifyPassword(pw, rec2.passhash, userPrefix(key)).then(function (ok) {
+              if (!ok) { renderAuth("비밀번호가 맞지 않아요."); return null; }
+              state.account = { type: "user", key: key, name: rec2.name || name };
+              localStorage.setItem("yagsog-user", JSON.stringify({ key: key, name: state.account.name, passhash: rec2.passhash }));
+              return loadAdmin();
+            });
+          }).catch(function () { renderAuth("연결에 실패했어요. 잠시 후 다시 시도해주세요."); });
+        });
+      }
       function renderAdminSetup(error) {
         state.view = "admin-setup";
         app.innerHTML =
@@ -1064,6 +1127,7 @@
           hashPassword(pw).then(function (h) {
             return kvSet("admin:passhash", h).then(function () {
               sessionStorage.setItem("yagsog-admin", h);
+              state.account = { type: "legacy", name: "관리자" };
               toast("관리자 비밀번호가 설정됐어요");
               return loadAdmin();
             });
@@ -1082,7 +1146,8 @@
           '<label class="field"><span>비밀번호</span>' +
           '<input type="password" id="login-pw" autocomplete="current-password" placeholder="관리자 비밀번호"></label>' +
           '<button class="btn" type="submit">로그인</button>' +
-          "</form>";
+          "</form>" +
+          '<button class="link-btn" data-action="auth-back" style="margin-top:14px">← 이름으로 로그인하기</button>';
         document.getElementById("login-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var pw = document.getElementById("login-pw").value;
@@ -1093,6 +1158,7 @@
             return verifyPassword(pw, stored).then(function (ok) {
               if (!ok) { renderAdminLogin("비밀번호가 맞지 않아요."); return null; }
               sessionStorage.setItem("yagsog-admin", stored);
+              state.account = { type: "legacy", name: "관리자" };
               return loadAdmin();
             });
           }).catch(function () {
@@ -1117,6 +1183,7 @@
               events.push(ev);
             } catch (e) { /* 무시 */ }
           });
+          events = events.filter(isMine);
           events.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
           state.events = events;
           state.responseCounts = {};
@@ -1172,7 +1239,7 @@
       }
       function renderAdmin() {
         state.view = "admin";
-        var html = '<div class="top-row"><h1>내 약속</h1>' +
+        var html =  '<div class="top-row"><h1>내 약속</h1>' +
           '<button class="link-btn" data-action="logout">로그아웃</button></div>' +
           '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·참고 사항·목표 인원수·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
         html += createFormHTML();
@@ -1200,7 +1267,16 @@
           });
           html += "</div>";
         }
-        html += '<h2 class="section-title">관리자 설정</h2>' +
+        if (state.account && state.account.type === "legacy") {
+          html += '<h2 class="section-title">기존 약속 가져오기</h2>' +
+            '<form id="claim-form" class="card"><h3>내 계정으로 옮기기</h3>' +
+            '<p class="sub" style="margin-bottom:16px">새 계정을 먼저 만든 뒤, 그 이름과 비밀번호를 입력하면 위에 보이는 기존 약속이 전부 그 계정으로 옮겨져요. 공유 링크와 응답은 그대로예요.</p>' +
+            '<div id="claim-msg"></div>' +
+            '<label class="field"><span>계정 이름</span><input type="text" id="claim-name" maxlength="20"></label>' +
+            '<label class="field"><span>계정 비밀번호</span><input type="password" id="claim-pw"></label>' +
+            '<button class="btn secondary" type="submit">기존 약속 전부 가져오기</button></form>';
+        }
+        html += '<h2 class="section-title">' + (state.account && state.account.type === "user" ? esc(state.account.name) + "님 설정" : "관리자 설정") + '</h2>' +
           '<form id="pwchange-form" class="card">' +
           "<h3>비밀번호 변경</h3>" +
           '<p class="sub" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
@@ -1228,6 +1304,7 @@
             var parsedExpected = parseExpectedCountInput(expectedInput ? expectedInput.value : "");
             if (parsedExpected.error) return fail(parsedExpected.error);
             var ev = { name: name, description: description, mode: state.createMode, slots: slotsValToArray(state.createSlots), createdAt: Date.now() };
+            if (state.account && state.account.type === "user") { ev.owner = state.account.key; ev.ownerName = state.account.name; }
             if (parsedExpected.value !== null) ev.expectedCount = parsedExpected.value;
             if (state.createMode === "date") {
               var start = document.getElementById("create-start").value;
@@ -1257,6 +1334,39 @@
             });
           });
         }
+        var claimForm = document.getElementById("claim-form");
+        if (claimForm) {
+          claimForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var msgBox = document.getElementById("claim-msg");
+            function cfail(msg) { msgBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
+            var cname = document.getElementById("claim-name").value.trim();
+            var cpw = document.getElementById("claim-pw").value;
+            var ckey = userKeyOf(cname);
+            if (!state.events.length) return cfail("가져올 기존 약속이 없어요.");
+            setBusy(true);
+            kvGet("user:" + ckey).then(function (raw) {
+              if (!raw) { setBusy(false); cfail("그 이름의 계정이 없어요. 먼저 가입해주세요."); return null; }
+              var rec = JSON.parse(raw);
+              return verifyPassword(cpw, rec.passhash, userPrefix(ckey)).then(function (ok) {
+                if (!ok) { setBusy(false); cfail("계정 비밀번호가 맞지 않아요."); return null; }
+                var chain = Promise.resolve();
+                state.events.forEach(function (ev) {
+                  chain = chain.then(function () {
+                    var copy = {};
+                    Object.keys(ev).forEach(function (k) { if (k !== "id") copy[k] = ev[k]; });
+                    copy.owner = ckey; copy.ownerName = rec.name || cname;
+                    return kvSet("event:" + ev.id, JSON.stringify(copy));
+                  });
+                });
+                return chain.then(function () {
+                  toast("기존 약속을 계정으로 가져왔어요. 그 계정으로 로그인해 확인하세요");
+                  return loadAdmin();
+                });
+              });
+            }).catch(function () { setBusy(false); cfail("가져오기에 실패했어요. 다시 시도해주세요."); });
+          });
+        }
         var pwForm = document.getElementById("pwchange-form");
         if (pwForm) {
           pwForm.addEventListener("submit", function (e) {
@@ -1269,12 +1379,19 @@
             if (next.length < 6) return fail("새 비밀번호는 6자 이상으로 정해주세요.");
             if (next !== next2) return fail("새 비밀번호 확인이 서로 달라요.");
             setBusy(true);
-            kvGet("admin:passhash").then(function (stored) {
-              return verifyPassword(current, stored || "").then(function (ok) {
+            var isUser = state.account && state.account.type === "user";
+            var recKey = isUser ? "user:" + state.account.key : "admin:passhash";
+            var prefix = isUser ? userPrefix(state.account.key) : undefined;
+            kvGet(recKey).then(function (rawStored) {
+              var stored = rawStored, rec = null;
+              if (isUser) { try { rec = JSON.parse(rawStored || "null"); } catch (e) { rec = null; } stored = rec ? rec.passhash : ""; }
+              return verifyPassword(current, stored || "", prefix).then(function (ok) {
                 if (!ok) { setBusy(false); fail("지금 비밀번호가 맞지 않아요."); return null; }
-                return hashPassword(next).then(function (h) {
-                  return kvSet("admin:passhash", h).then(function () {
-                    sessionStorage.setItem("yagsog-admin", h);
+                return hashPassword(next, false, prefix).then(function (h) {
+                  var value = isUser ? JSON.stringify({ name: rec.name, passhash: h, createdAt: rec.createdAt }) : h;
+                  return kvSet(recKey, value).then(function () {
+                    if (isUser) localStorage.setItem("yagsog-user", JSON.stringify({ key: state.account.key, name: state.account.name, passhash: h }));
+                    else sessionStorage.setItem("yagsog-admin", h);
                     setBusy(false);
                     msgBox.innerHTML = '<div class="success-box">비밀번호가 바뀌었어요.</div>';
                     pwForm.reset();
@@ -1299,6 +1416,7 @@
           }
           var ev = JSON.parse(raw);
           ev.id = eventId;
+          if (!isMine(ev)) { renderError("내 약속이 아니에요", "다른 사람이 만든 약속은 볼 수 없어요.", "retry-admin"); return null; }
           state.currentEvent = ev;
           return loadResponses(eventId, ev).then(function (responses) {
             state.responses = responses;
@@ -1344,6 +1462,7 @@
           }
           var ev = JSON.parse(raw);
           ev.id = eventId;
+          if (!isMine(ev)) { renderError("내 약속이 아니에요", "다른 사람이 만든 약속은 수정할 수 없어요.", "retry-admin"); return null; }
           var today = new Date();
           var defaultEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13);
           state.editDraft = {
@@ -1478,6 +1597,7 @@
           }
           var ev = JSON.parse(raw);
           ev.id = eventId;
+          if (!isMine(ev)) { renderError("내 약속이 아니에요", "다른 사람이 만든 약속은 볼 수 없어요.", "retry-admin"); return null; }
           state.currentEvent = ev;
           var saved = null;
           try { saved = JSON.parse(sessionStorage.getItem(friendSessionKey(eventId)) || "null"); } catch (e) { saved = null; }
@@ -1863,14 +1983,23 @@
         if (!el) return;
         var action = el.getAttribute("data-action");
 
-        if (action === "retry-admin") { bootAdmin(); }
+        if (action === "auth-mode") { state.authMode = el.getAttribute("data-mode"); renderAuth(); }
+        else if (action === "legacy-login") {
+          kvGet("admin:passhash").then(function (stored) {
+            if (!stored) renderAdminSetup(); else renderAdminLogin();
+          }).catch(function () { renderAuth("연결에 실패했어요."); });
+        }
+        else if (action === "auth-back") { renderAuth(); }
+        else if (action === "retry-admin") { bootAdmin(); }
         else if (action === "retry-friend") {
           var params = new URLSearchParams(window.location.search);
           loadFriend(params.get("event"));
         }
         else if (action === "logout") {
           sessionStorage.removeItem("yagsog-admin");
-          bootAdmin();
+          localStorage.removeItem("yagsog-user");
+          state.account = null;
+          renderAuth();
         }
         else if (action === "create-mode") {
           state.createMode = el.getAttribute("data-mode");
@@ -2054,10 +2183,24 @@
       /* ---------- boot ---------- */
       function bootAdmin() {
         renderLoading("확인하는 중이에요");
-        kvGet("admin:passhash").then(function (stored) {
-          if (!stored) { renderAdminSetup(); return; }
-          if (sessionStorage.getItem("yagsog-admin") === stored) { loadAdmin(); return; }
-          renderAdminLogin();
+        var saved = null;
+        try { saved = JSON.parse(localStorage.getItem("yagsog-user") || "null"); } catch (e) { saved = null; }
+        var userCheck = saved && saved.key ? kvGet("user:" + saved.key).then(function (raw) {
+          if (!raw) return false;
+          var rec = JSON.parse(raw);
+          if (rec.passhash !== saved.passhash) return false;
+          state.account = { type: "user", key: saved.key, name: rec.name || saved.name };
+          return true;
+        }) : Promise.resolve(false);
+        userCheck.then(function (ok) {
+          if (ok) { loadAdmin(); return null; }
+          return kvGet("admin:passhash").then(function (stored) {
+            if (stored && sessionStorage.getItem("yagsog-admin") === stored) {
+              state.account = { type: "legacy", name: "관리자" };
+              loadAdmin(); return;
+            }
+            renderAuth();
+          });
         }).catch(function () {
           renderError("연결하지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
         });
