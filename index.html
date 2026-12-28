@@ -1632,7 +1632,6 @@
           }
           var ev = JSON.parse(raw);
           ev.id = eventId;
-          if (!isMine(ev)) { renderError("내 약속이 아니에요", "다른 사람이 만든 약속은 볼 수 없어요.", "retry-admin"); return null; }
           state.currentEvent = ev;
           var saved = null;
           try { saved = JSON.parse(sessionStorage.getItem(friendSessionKey(eventId)) || "null"); } catch (e) { saved = null; }
@@ -1646,10 +1645,73 @@
           renderError("불러오지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-friend");
         });
       }
+      function hostButtonHTML() {
+        return '<div class="top-row" style="justify-content:flex-end;margin-bottom:0">' +
+          '<button class="link-btn" data-action="host-enter" style="font-size:13px;min-height:32px;padding:4px">호스트</button></div>';
+      }
+      function openHostModal() {
+        var ev = state.currentEvent;
+        if (!ev) return;
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+          "<h2>호스트 페이지</h2><p>이 약속을 만든 호스트의 비밀번호를 입력해주세요.</p>" +
+          '<form id="host-enter-form">' +
+          '<div class="error-box" id="host-enter-error" style="display:none"></div>' +
+          '<label class="field"><span>호스트 비밀번호</span>' +
+          '<input type="password" id="host-enter-pw" autocomplete="current-password" placeholder="비밀번호"></label>' +
+          '<div class="btn-row"><button class="btn secondary" type="button" id="host-enter-cancel">취소</button>' +
+          '<button class="btn" type="submit" id="host-enter-ok">들어가기</button></div>' +
+          "</form></div></div>";
+        function close() { root.innerHTML = ""; }
+        function fail(msg) {
+          var box = document.getElementById("host-enter-error");
+          if (box) { box.textContent = msg; box.style.display = ""; }
+          var okBtn = document.getElementById("host-enter-ok");
+          if (okBtn) { okBtn.disabled = false; okBtn.textContent = "들어가기"; }
+        }
+        document.getElementById("host-enter-cancel").addEventListener("click", close);
+        root.querySelector(".modal-backdrop").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        document.getElementById("host-enter-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var pw = document.getElementById("host-enter-pw").value;
+          if (!pw) return fail("비밀번호를 입력해주세요.");
+          var okBtn = document.getElementById("host-enter-ok");
+          okBtn.disabled = true; okBtn.textContent = "확인 중…";
+          var goHost = function () {
+            close();
+            try { history.replaceState(null, "", window.location.pathname); } catch (err) {}
+          };
+          if (ev.owner && ev.ownerName) {
+            comboIdOf(ev.ownerName, pw).then(function (combo) {
+              if (combo !== ev.owner) return fail("비밀번호가 맞지 않아요.");
+              goHost();
+              return enterSpace(ev.ownerName, pw);
+            }).catch(function () { fail("연결에 실패했어요. 다시 시도해주세요."); });
+          } else if (!ev.owner) {
+            kvGet("admin:passhash").then(function (stored) {
+              if (!stored) return fail("관리자 비밀번호가 아직 설정되지 않았어요.");
+              return verifyPassword(pw, stored).then(function (ok) {
+                if (!ok) return fail("비밀번호가 맞지 않아요.");
+                sessionStorage.setItem("yagsog-admin", stored);
+                state.account = { type: "legacy", name: "관리자" };
+                goHost();
+                return loadAdmin();
+              });
+            }).catch(function () { fail("연결에 실패했어요. 다시 시도해주세요."); });
+          } else {
+            fail("이 약속은 호스트 확인을 할 수 없어요.");
+          }
+        });
+        document.getElementById("host-enter-pw").focus();
+      }
       function renderFriendLogin(error) {
         state.view = "friend-login";
         var ev = state.currentEvent;
         app.innerHTML =
+          hostButtonHTML() +
           "<h1>" + esc(ev.name) + "</h1>" +
           descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>" +
@@ -1831,6 +1893,7 @@
         var count = unavailableList().length;
         var tab = state.friendTab === "all" ? "all" : "input";
         var html =
+          hostButtonHTML() +
           "<h1>" + esc(ev.name) + "</h1>" +
           descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:16px">' + esc(eventSummary(ev)) + "</p>" +
@@ -2143,6 +2206,7 @@
             });
           });
         }
+        else if (action === "host-enter") { openHostModal(); }
         else if (action === "friend-logout") {
           sessionStorage.removeItem(friendSessionKey(state.currentEvent.id));
           state.friend = null;
