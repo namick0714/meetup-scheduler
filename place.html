@@ -108,9 +108,6 @@ button{font-family:inherit;cursor:pointer}
 .votectl button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:800;color:#333d4b}
 .votectl button.plus{background:var(--blue);border-color:var(--blue);color:#fff}
 .votectl button:disabled{opacity:.38}
-.menupending{color:var(--sub);font-size:13.5px}
-.menupending::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border:2px solid var(--blue-soft);border-top-color:var(--blue);border-radius:50%;vertical-align:-2px;animation:menuspin .8s linear infinite}
-@keyframes menuspin{to{transform:rotate(360deg)}}
 .hint{font-size:12.5px;color:var(--sub);line-height:1.6;margin:2px 0 10px}
 body.hide-desc .desc-note{display:none!important}
 body,h1,h2,p,.setdesc,.hint,.empty,.winnerbanner,.detail .val,.rowsub{word-break:keep-all;overflow-wrap:break-word}
@@ -185,7 +182,7 @@ body.embedded .mapwrap{height:340px;min-height:300px}
     <div class="field"><label>이름</label><input id="f_name" placeholder="예: 청해가"></div>
     <div class="field"><label>주소·지역</label><input id="f_area" placeholder="예: 범계역 근처"></div>
     <div class="field"><label>한줄 특징</label><input id="f_feature" placeholder="예: 단체석 넓고 늦게까지 함"></div>
-    <div class="field"><label>메뉴·가격 메모</label><textarea id="f_menu" placeholder="예: 모둠숙성회 소 74,000원"></textarea></div>
+    <div class="field"><label>메뉴·가격 메모 (선택)</label><textarea id="f_menu" placeholder="예: 모둠숙성회 소 74,000원"></textarea></div>
     <div class="field"><label>평점·후기 메모</label><textarea id="f_rating" placeholder="예: ★4.9 · 리뷰 많음"></textarea></div>
     <button class="wide" id="geocode" type="button">이름·주소로 지도 위치 찾기</button>
     <button class="wide" id="pick" type="button">지도 눌러서 위치 지정</button>
@@ -887,8 +884,6 @@ function renderList(){
   var detail="";
   if(it.feature)detail+='<div class="lab">특징</div><div class="val">'+esc(it.feature)+"</div>";
   if(it.menu)detail+='<div class="lab">메뉴·가격</div><div class="val">'+esc(it.menu)+"</div>";
-  else if(!it.sample&&it.menuStatus!=="failed")
-   detail+='<div class="lab">메뉴·가격</div><div class="val menupending">메뉴 수집 중</div>';
   if(it.hours)detail+='<div class="lab">영업시간</div><div class="val">'+esc(it.hours)+"</div>";
   if(it.rating)detail+='<div class="lab">평점·후기</div><div class="val">'+esc(it.rating)+"</div>";
   if(it.area)detail+='<div class="lab">주소·지역</div><div class="val">'+esc(it.area)+"</div>";
@@ -921,8 +916,6 @@ function renderList(){
    (myRole==="host"?'<div class="actions">'+
    '<button type="button" data-act="up">순위 위로</button>'+
    '<button type="button" data-act="down">순위 아래로</button>'+
-   (!it.menu&&!it.sample&&it.menuStatus==="failed"
-    ?'<button type="button" data-act="menu-retry">메뉴 다시 수집</button>':"")+
    '<button type="button" data-act="edit">수정</button>'+
    '<button type="button" data-act="del" class="danger">삭제</button>'+
    "</div>":"")+"</div>";
@@ -963,9 +956,6 @@ function act(id,action){
   items.splice(idx,1);if(selId===id)selId=null;if(openId===id)openId=null;
   afterCandidateChange();if(!items.length)focusDefault();return;
  }
- else if(action==="menu-retry"){
-  items[idx].menuStatus="pending";items[idx].menuRequestedAt=Date.now();
- }
  else if(action==="edit"){openSheet(items[idx]);return}
  afterCandidateChange();
 }
@@ -1003,8 +993,7 @@ document.getElementById("save").onclick=function(){
  var data={name:name,area:getField("f_area"),feature:getField("f_feature"),
   menu:getField("f_menu"),rating:getField("f_rating"),
   lat:sheetLat,lng:sheetLng};
- if(data.menu)data.menuStatus="manual";
- else{data.menuStatus="pending";data.menuRequestedAt=Date.now()}
+ if(data.menu)data.menuStatus="manual";else delete data.menuStatus;
  var linkVal=getField("f_link");
  var linkUrl=(linkVal.match(/https?:\/\/[^\s]+/)||[""])[0].replace(/[)\]]+$/,"");
  if(linkUrl)data.link=linkUrl;
@@ -1230,9 +1219,6 @@ function guessName(text,url){
 }
 function addCandidate(data){
  needsFocus=false;
- if(!data.menu&&!data.sample){
-  data.menuStatus="pending";data.menuRequestedAt=Date.now();
- }
  var items=state.items;
  data.id=uid();items.push(data);
  selId=data.id;openId=data.id;
@@ -1263,7 +1249,7 @@ window.onLinkResolved=function(cbId,res){
  if(!name&&title&&!/^(카카오맵|네이버지도|Google Maps)$/i.test(title))name=title;
  var ll=ctx.ll||(res&&res.lat!=null?{lat:res.lat,lng:res.lng}:null)
    ||parseCoords((res&&res.finalUrl)||"");
- var menu=(res&&res.menu)||"";
+ var menu=""; /* 메뉴는 수동 입력만 */
  var desc=(res&&res.desc)||"";
  var address=(res&&res.address)||ctx.area||"";
  if(name){
@@ -1280,7 +1266,7 @@ window.onLinkResolved=function(cbId,res){
   if(name&&ll2){
    addCandidate(data);
    hint.textContent=name+" 후보로 추가했어"+
-    (address?" · 주소 가져왔어":"")+(menu?" · 메뉴도 가져왔어":"");
+    (address?" · 주소 가져왔어":"");
   }else{
    fillSheetFromLink(data,ctx.url,false);
    hint.textContent="링크에서 다 못 가져왔어 · 직접 확인해줘";
