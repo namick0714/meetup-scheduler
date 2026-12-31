@@ -449,9 +449,9 @@
       .top-row > *, .switch-row > div { min-width: 0; }
       .respondent-row .btn, .share-row .btn, .badge-stack, .who { flex: none; }
       .respondent-row .btn { min-width: 64px; }
-      /* 선 없는 표처럼: 날짜 / 시간대 / 인원·비율 / 전원 가능 열을 맞추고 각 열은 왼쪽 정렬 */
+      /* 선 없는 표처럼: 날짜 / 요일 / 시간대 / 인원·비율 / 전원 가능 열을 맞추고 각 열은 왼쪽 정렬 */
       .best-table {
-        display: grid; grid-template-columns: auto auto auto auto;
+        display: grid; grid-template-columns: auto auto auto auto auto;
         justify-content: start; column-gap: 5px; row-gap: 2px;
         align-items: baseline; text-align: left; max-width: 100%;
         font-size: 13px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.4;
@@ -1208,10 +1208,12 @@
           } else {
             html += '<div class="best-table">';
             bestCells.slice(0, 3).forEach(function (b) {
-              var dateText = ev.mode === "weekday"
+              var dateText = ev.mode === "weekday" ? "" : b.cand.label;
+              var weekdayText = ev.mode === "weekday"
                 ? b.cand.label
-                : b.cand.label + " (" + WEEKDAYS[b.cand.wd] + ")";
+                : "(" + WEEKDAYS[b.cand.wd] + ")";
               html += '<p class="best"><span>' + esc(dateText) + "</span>" +
+                "<span>" + esc(weekdayText) + "</span>" +
                 "<span>" + esc(b.slot.label) + "</span>" +
                 '<span style="color:var(--blue)">' + best + "/" + total + "명 · " + Math.round(best / total * 100) + "%</span>" +
                 "<span" + (best === total ? ' style="color:var(--green)"' : "") + ">" +
