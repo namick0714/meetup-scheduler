@@ -434,6 +434,32 @@
       .switch input:checked + .track { background: var(--blue); }
       .switch input:checked + .track::after { transform: translateX(20px); }
       .switch input:focus-visible + .track { outline: 2px solid var(--blue); outline-offset: 2px; }
+      /* 단어 중간에서 잘리지 않게: 어절 단위 줄바꿈 */
+      body, h1, h2, h3, p, .sub, .small, .security-note, .desc-note,
+      .event-description, .note-box, .modal p, .empty-state,
+      .recommend .best, .heat-detail .detail-title, .progress-top strong {
+        word-break: keep-all; overflow-wrap: break-word;
+      }
+      .nowrap { white-space: nowrap; }
+      .btn, .link-btn, .chip, .weekday-chip, .tabs button, .segmented button,
+      .badge, .accordion-head h2, .switch-row h3 { white-space: nowrap; }
+      .btn.small-btn { min-width: max-content; }
+      .btn-row .btn { flex: 1 1 auto; }
+      .respondent-row > div, .event-head > div, .guest-history-head > div,
+      .top-row > *, .switch-row > div { min-width: 0; }
+      .respondent-row .btn, .share-row .btn, .badge-stack, .who { flex: none; }
+      .respondent-row .btn { min-width: 64px; }
+      .recommend .best {
+        font-size: 17.5px; line-height: 1.45;
+        display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline;
+      }
+      .recommend .best .nowrap { white-space: nowrap; }
+      @media (max-width: 420px) {
+        .recommend { padding: 18px 16px; }
+        .recommend .best { font-size: 16.5px; }
+        h1 { font-size: 27px; }
+        .tabs button { font-size: 15px; }
+      }
     </style>
   </head>
   <body>
@@ -1159,9 +1185,9 @@
               var when = ev.mode === "weekday"
                 ? b.cand.label + " " + b.slot.label
                 : b.cand.label + " (" + WEEKDAYS[b.cand.wd] + ") " + b.slot.label;
-              html += '<p class="best">' + esc(when) +
-                ' <span style="color:var(--blue)">' + best + "/" + total + "명 · " + Math.round(best / total * 100) + "%</span>" +
-                (best === total ? ' <span style="color:var(--green)">전원 가능</span>' : "") + "</p>";
+              html += '<p class="best"><span class="nowrap">' + esc(when) + "</span>" +
+                '<span class="nowrap" style="color:var(--blue)">' + best + "/" + total + "명 · " + Math.round(best / total * 100) + "%</span>" +
+                (best === total ? '<span class="nowrap" style="color:var(--green)">전원 가능</span>' : "") + "</p>";
             });
             if (bestCells.length > 3) {
               html += '<p class="sub" style="margin-top:4px">외 ' + (bestCells.length - 3) + "개 시간대도 " + best + "명이 겹쳐요.</p>";
@@ -1211,9 +1237,9 @@
             var when = r.updatedAt ? new Date(r.updatedAt) : null;
             var whenText = when ? (when.getMonth() + 1) + "/" + when.getDate() + " " + pad(when.getHours()) + ":" + pad(when.getMinutes()) + " 입력" : "";
             html += '<div class="respondent-item"><div class="respondent-row"><div><strong>' + esc(r.name) + '</strong>' +
-              '<div class="small">가능한 시간 ' + r.slots.length + "개" +
-              (Array.isArray(r.unavailable) ? " · 안 되는 시간 " + r.unavailable.length + "개" : "") +
-              (whenText ? " · " + whenText : "") + "</div></div>" +
+              '<div class="small"><span class="nowrap">가능한 시간 ' + r.slots.length + "개</span>" +
+              (Array.isArray(r.unavailable) ? ' · <span class="nowrap">안 되는 시간 ' + r.unavailable.length + "개</span>" : "") +
+              (whenText ? ' · <span class="nowrap">' + whenText + "</span>" : "") + "</div></div>" +
               (admin ? '<button class="btn danger small-btn" data-action="delete-response" data-key="' + esc(r.key) + '" data-name="' + esc(r.name) + '">삭제</button>' : "") +
               "</div>" +
               (r.note && r.note.trim() ? '<div class="note-box">' + esc(r.note.trim()) + "</div>" : "") +
