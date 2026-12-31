@@ -136,7 +136,7 @@ body.embedded .mapwrap{height:340px;min-height:300px}
     <div class="zoomctl">
       <button id="zin" type="button" aria-label="확대">+</button>
       <button id="zout" type="button" aria-label="축소">−</button>
-      <button id="fit" type="button" aria-label="전체 보기" style="font-size:15px">◎</button>
+      <button id="fit" type="button" aria-label="원점" title="원점" style="font-size:15px">◎</button>
     </div>
     <div class="attrib">© OpenStreetMap</div>
   </div>
@@ -266,7 +266,7 @@ window.setEventContext=function(id,name,role,voterId,voterName){
   state.items=(key==="__default__"
    ?(Array.isArray(store.pendingLegacy)?store.pendingLegacy:[])
    :store.byEvent[key])||[];
-  selId=null;openId=null;editId=null;needsFocus=true;
+  selId=null;openId=null;editId=null;needsFocus=true;if(typeof initialFitPending!=="undefined")initialFitPending=true;
   var sh=document.getElementById("sheet");
   if(sh)sh.classList.remove("open");
  }
@@ -319,13 +319,15 @@ function clampKorea(){
  center.lat=Math.max(KOREA.minLat,Math.min(KOREA.maxLat,center.lat));
  center.lng=Math.max(KOREA.minLng,Math.min(KOREA.maxLng,center.lng));
 }
+var initialFitPending=true;
+function pinnedItems(){
+ return state.items.filter(function(i){return i.lat!=null&&i.lng!=null});
+}
 function focusDefault(){
- var first=null;
- for(var i=0;i<state.items.length;i++){
-  if(state.items[i].lat!=null&&state.items[i].lng!=null){first=state.items[i];break}
- }
- if(first){center={lat:first.lat,lng:first.lng};zoom=15}
- else{center={lat:SEOUL_CITY_HALL.lat,lng:SEOUL_CITY_HALL.lng};zoom=14}
+ /* 최초 화면: 모든 핀이 한 화면에 들어오게, 필요한 최소만큼만 줌아웃.
+    후보 없으면 서울시청, 1개면 그 핀 기준. 게스트도 동일. */
+ if(pinnedItems().length){fitBounds();initialFitPending=false;return}
+ center={lat:SEOUL_CITY_HALL.lat,lng:SEOUL_CITY_HALL.lng};zoom=14;
  clampKorea();renderMap();
 }
 function project(lat,lng,z){
@@ -380,20 +382,47 @@ function renderMap(){
  });
 }
 function fitBounds(){
- var items=state.items.filter(function(i){return i.lat!=null&&i.lng!=null});
- if(!items.length)return;
- var lats=items.map(function(i){return i.lat}),lngs=items.map(function(i){return i.lng});
- center={lat:(Math.min.apply(null,lats)+Math.max.apply(null,lats))/2,
-         lng:(Math.min.apply(null,lngs)+Math.max.apply(null,lngs))/2};
- if(items.length===1){zoom=15;renderMap();return}
- var w=map.clientWidth,h=map.clientHeight;
- for(var z=17;z>=6;z--){
-  var a=project(Math.max.apply(null,lats),Math.min.apply(null,lngs),z);
-  var b=project(Math.min.apply(null,lats),Math.max.apply(null,lngs),z);
-  if(Math.abs(b.x-a.x)<w-90&&Math.abs(b.y-a.y)<h-110){zoom=z;break}
-  zoom=z;
+ var items=pinnedItems();
+ if(!items.length){focusDefault();return}
+ if(items.length===1){
+  center={lat:items[0].lat,lng:items[0].lng};zoom=15;clampKorea();renderMap();return;
  }
- renderMap();
+ var w=map.clientWidth||360,h=map.clientHeight||300;
+ /* 핀+라벨이 잘리지 않을 최소 여백만 두고, 분수 줌으로 딱 맞춘다 */
+ var padX=64,padY=84;
+ var pts=items.map(function(i){return project(i.lat,i.lng,0)});
+ var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+ var dx=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+ var dy=Math.max.apply(null,ys)-Math.min.apply(null,ys);
+ var zx=dx>0?Math.log2(Math.max(40,w-padX)/dx):15;
+ var zy=dy>0?Math.log2(Math.max(40,h-padY)/dy):15;
+ zoom=Math.max(6,Math.min(15,zx,zy));
+ var mid=unproject((Math.min.apply(null,xs)+Math.max.apply(null,xs))/2,
+                   (Math.min.apply(null,ys)+Math.max.apply(null,ys))/2,0);
+ center=mid;clampKorea();renderMap();
+}
+var panAnim=null;
+function panToPin(it){
+ if(!it||it.lat==null||it.lng==null)return;
+ var targetZoom=zoom<14?14:zoom;
+ var from=project(center.lat,center.lng,zoom);
+ var to=project(it.lat,it.lng,targetZoom);
+ /* 시작/끝을 같은 줌 좌표계로 맞춰 부드럽게 이동 */
+ var fromAtTarget=project(center.lat,center.lng,targetZoom);
+ var startZoom=zoom,start=null;
+ if(panAnim)cancelAnimationFrame(panAnim);
+ function step(ts){
+  if(!start)start=ts;
+  var t=Math.min(1,(ts-start)/450);
+  var e=1-Math.pow(1-t,3);
+  zoom=startZoom+(targetZoom-startZoom)*e;
+  var x=fromAtTarget.x+(to.x-fromAtTarget.x)*e;
+  var y=fromAtTarget.y+(to.y-fromAtTarget.y)*e;
+  center=unproject(x,y,targetZoom);
+  renderMap();
+  if(t<1)panAnim=requestAnimationFrame(step);else panAnim=null;
+ }
+ panAnim=requestAnimationFrame(step);
 }
 function zoomAt(px,py,delta){
  var w=map.clientWidth,h=map.clientHeight;
@@ -406,9 +435,9 @@ function zoomAt(px,py,delta){
 }
 document.getElementById("zin").onclick=function(){zoomAt(map.clientWidth/2,map.clientHeight/2,1)};
 document.getElementById("zout").onclick=function(){zoomAt(map.clientWidth/2,map.clientHeight/2,-1)};
-document.getElementById("fit").onclick=fitBounds;
+document.getElementById("fit").onclick=function(){initialFitPending=false;focusDefault()};
 var pointers={},lastPinch=0,moved=false,downAt=null;
-map.addEventListener("pointerdown",function(e){
+map.addEventListener("pointerdown",function(e){initialFitPending=false;
  pointers[e.pointerId]={x:e.clientX,y:e.clientY};moved=false;downAt={x:e.clientX,y:e.clientY};
  try{map.setPointerCapture(e.pointerId)}catch(err){}
 });
@@ -833,6 +862,9 @@ function pullSync(){
   }
   adoptDeviceVote(deviceVoterId());
   setSyncMsg("참여자끼리 합산됨");
+  if(initialFitPending&&pinnedItems().length&&map.clientWidth>0){
+   fitBounds();initialFitPending=false;
+  }
   backfillMissingPins();
  }).catch(function(){
   pulling=false;
@@ -940,6 +972,9 @@ function select(id,fromPin){
  selId=id;
  openId=(openId===id&&!fromPin)?null:id;
  renderList();
+ /* 장소 항목(또는 핀) 클릭 시 지도가 그 핀으로 이동해 보여준다 */
+ var it=state.items.find(function(x){return x.id===id});
+ if(it)panToPin(it);
  if(fromPin){
   var el=document.getElementById("card-"+id);
   if(el)el.scrollIntoView({behavior:"smooth",block:"center"});
