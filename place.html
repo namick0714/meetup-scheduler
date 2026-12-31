@@ -58,7 +58,7 @@ button{font-family:inherit;cursor:pointer}
  color:var(--sub);font-size:14px;line-height:1.7}
 .addbtn{width:100%;border:0;background:var(--blue);color:#fff;border-radius:16px;padding:16px;
  font-size:16px;font-weight:800;margin-top:6px}
-.linkbox{display:flex;gap:8px;margin-top:14px}
+.linkbox{display:flex;gap:8px;margin-top:14px;align-items:center}
 .linkbox input{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;
  font-size:14px;font-family:inherit;background:#fff}
 .linkbox button{flex:none;border:0;background:#191f28;color:#fff;border-radius:14px;
@@ -126,7 +126,7 @@ body.guest .host-only{display:none!important}
 body.embedded{background:transparent}
 body.embedded .wrap{max-width:none;padding:0 0 8px}
 body.embedded .mapwrap{height:340px;min-height:300px}
-.linkbox textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;font-family:inherit;background:#fff;resize:vertical;min-height:50px}
+.linkbox textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;font-family:inherit;background:#fff;resize:none;height:50px;min-height:50px;text-align:left;align-content:center;overflow:hidden;white-space:nowrap}
 </style></head>
 <body>
 <div class="wrap">
@@ -161,7 +161,7 @@ body.embedded .mapwrap{height:340px;min-height:300px}
   </div>
   <div id="list"></div>
   <div class="linkbox host-only">
-    <textarea id="linkinput" rows="1" placeholder="카카오맵·네이버지도 링크나 공유 텍스트 붙여넣기"></textarea>
+    <textarea id="linkinput" rows="1" placeholder="지도 공유 링크 붙여넣기"></textarea>
     <button id="linkadd" type="button">링크 추가</button>
   </div>
   <p class="hint desc-note host-only" id="linkhint">지도 앱에서 공유 → 약속잡기로 보내도 이 약속 후보로 들어와</p>
