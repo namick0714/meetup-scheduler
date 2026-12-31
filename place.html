@@ -1182,6 +1182,16 @@ function splitNameAddress(s){
  if(m&&m[1].trim())return{name:m[1].trim(),area:m[2].trim()};
  return{name:s,area:""};
 }
+function isPromoText(s){
+ s=String(s||"").trim();
+ if(!s)return true;
+ /* 지도 앱 홍보·안내 문구는 이름·주소·평점 어디에도 넣지 않는다 */
+ if(/좋은\s*곳을\s*함께\s*찾아가는\s*지도/.test(s))return true;
+ if(/(지도|길찾기|내비게이션)[,·\s]*(카카오맵|네이버\s*지도|구글\s*지도|KakaoMap|Google\s*Maps)\s*$/i.test(s))return true;
+ if(/^(카카오맵|네이버\s*지도|구글\s*지도|KakaoMap|Google\s*Maps|NAVER\s*지도)[,·\s].*(지도|길찾기|장소|맛집)/i.test(s))return true;
+ if(/함께\s*찾아가는|어디서든\s*(쉽게|빠르게)\s*(길|장소)|지도에서\s*(확인|보기)|앱에서\s*(확인|열기|보기)/.test(s)&&/(카카오|네이버|구글|지도|맵)/.test(s))return true;
+ return false;
+}
 function parseSharedText(text,url){
  var body=String(text||"");
  if(url)body=body.split(url).join(" ");
@@ -1192,7 +1202,7 @@ function parseSharedText(text,url){
    .replace(/\s*[-–—]\s*(카카오맵|네이버지도|네이버 지도|구글지도|Google Maps)\s*$/i,"")
    .trim();
  }).filter(function(l){
-  return l&&!/^\[?(카카오맵|네이버지도|네이버 지도|구글지도|구글 지도|NAVER|KakaoMap)\]?$/i.test(l);
+  return l&&!isPromoText(l)&&!/^\[?(카카오맵|네이버지도|네이버 지도|구글지도|구글 지도|NAVER|KakaoMap)\]?$/i.test(l);
  });
  if(!segs.length)return{name:"",area:""};
  var name="",area="";
@@ -1246,7 +1256,7 @@ window.onLinkResolved=function(cbId,res){
  var hint=document.getElementById("linkhint");
  var name=ctx.name||(res&&res.placeName)||"";
  var title=(res&&res.title||"").replace(/\s*[-|·]\s*(카카오맵|네이버지도|구글 ?지도|Google Maps|NAVER).*$/i,"").trim();
- if(!name&&title&&!/^(카카오맵|네이버지도|Google Maps)$/i.test(title))name=title;
+ if(!name&&title&&!isPromoText(title)&&!/^(카카오맵|네이버지도|Google Maps)$/i.test(title))name=title;
  var ll=ctx.ll||(res&&res.lat!=null?{lat:res.lat,lng:res.lng}:null)
    ||parseCoords((res&&res.finalUrl)||"");
  var menu=""; /* 메뉴는 수동 입력만 */
@@ -1258,7 +1268,7 @@ window.onLinkResolved=function(cbId,res){
   if(address&&name.length>address.length&&name.slice(-address.length)===address)
    name=name.slice(0,-address.length).trim();
  }
- var rating=desc&&desc!==name&&desc!==address?desc:"";
+ var rating=desc&&desc!==name&&desc!==address&&!isPromoText(desc)?desc:"";
  function finish(ll2){
   var data={name:name,area:address,feature:"",menu:menu,rating:rating,
    lat:ll2?ll2.lat:null,lng:ll2?ll2.lng:null,link:ctx.url};
