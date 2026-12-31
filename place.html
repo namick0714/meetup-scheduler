@@ -252,6 +252,8 @@ window.setEventContext=function(id,name,role,voterId,voterName){
  var prevVoterId=myVoterId;
  myRole=(role==="host"||role==="friend")?role:"guest";
  document.body.classList.toggle("guest",myRole!=="host");
+ if(key!==currentKey)sortTouched=false;
+ if(!sortTouched)sortMode=myRole==="host"?"votes":"order";
  myVoterName=voterName?String(voterName):"";
  myVoterId=voterId?String(voterId):deviceVoterId();
  if(prevVoterId&&prevVoterId!==myVoterId)adoptDeviceVote(prevVoterId);
@@ -494,7 +496,7 @@ var voteStore=null;
 try{voteStore=JSON.parse(localStorage.getItem(VOTE_KEY))}catch(e){}
 if(!voteStore||typeof voteStore!=="object"||!voteStore.byEvent)voteStore={byEvent:{}};
 var myRole="guest",myVoterId="",myVoterName="";
-var sortMode="votes",placeVisible=false,pollTimer=null;
+var sortMode="order",sortTouched=false,placeVisible=false,pollTimer=null;
 var rankById={},winnerIds={},syncMsg="",cfgChain=Promise.resolve(),pulling=false;
 function deviceVoterId(){
  var id=null;
@@ -883,8 +885,8 @@ document.getElementById("vppminus").onclick=function(){
 document.getElementById("vppplus").onclick=function(){
  setVotesPerPerson(voteState().votesPerPerson+1)};
 document.getElementById("stacktoggle").onchange=function(){setAllowStack(this.checked)};
-document.getElementById("sortvotes").onclick=function(){sortMode="votes";renderList()};
-document.getElementById("sortorder").onclick=function(){sortMode="order";renderList()};
+document.getElementById("sortvotes").onclick=function(){sortMode="votes";sortTouched=true;renderList()};
+document.getElementById("sortorder").onclick=function(){sortMode="order";sortTouched=true;renderList()};
 
 /* ---- 리스트 ---- */
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
