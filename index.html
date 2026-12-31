@@ -452,25 +452,35 @@
       /* 선 없는 표처럼: 날짜 / 시간대 / 인원·비율 / 전원 가능 열을 맞추고 각 열은 왼쪽 정렬 */
       .best-table {
         display: grid; grid-template-columns: auto auto auto auto;
-        justify-content: start; column-gap: 10px; row-gap: 3px;
-        align-items: baseline; text-align: left;
-        font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.5;
+        justify-content: start; column-gap: 7px; row-gap: 3px;
+        align-items: baseline; text-align: left; max-width: 100%;
+        font-size: 14px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.5;
       }
-      .best-table .best { display: contents; }
-      .best-table .best > span { text-align: left; white-space: nowrap; }
-      .recommend .best-empty { display: block; font-size: 15.5px; }
+      /* .recommend .best의 19px가 표 안에 새어 들어오지 않게 한다 (넘침 원인) */
+      .best-table .best { display: contents; font-size: inherit; }
+      .best-table .best > span { text-align: left; white-space: nowrap; min-width: 0; }
+      .recommend .best-empty { display: block; font-size: 14px; }
       /* 응답한 사람 목록도 같은 방식: 가능한 시간 / 안 되는 시간 / 입력 시각 열 정렬 */
       .respondent-meta {
-        display: grid; grid-template-columns: 5.2em 5.6em auto;
-        justify-content: start; column-gap: 8px; text-align: left;
-        font-size: 13px;
+        display: grid; grid-template-columns: 4.4em 4.7em;
+        justify-content: start; column-gap: 6px; text-align: left;
+        font-size: 12.5px; letter-spacing: -0.01em; max-width: 100%;
       }
       .respondent-meta > span { text-align: left; white-space: nowrap; }
+      .respondent-when { margin-left: 7px; font-size: 11.5px; font-weight: 500; color: #b0b8c1; white-space: nowrap; }
       @media (max-width: 420px) {
-        .recommend { padding: 18px 16px; }
-        .best-table { font-size: 14.5px; column-gap: 8px; }
-        .recommend .best-empty { font-size: 14.5px; }
-        .respondent-meta { font-size: 12.5px; column-gap: 8px; }
+        main { padding-left: 16px; padding-right: 16px; }
+        .card { padding: 18px 16px; }
+        .recommend { padding: 16px 14px; }
+        .best-table { font-size: 13px; column-gap: 6px; }
+        .recommend .best-empty { font-size: 13px; }
+        .respondent-meta { font-size: 12px; column-gap: 5px;
+          grid-template-columns: 4.3em 4.6em; }
+        .respondent-row { gap: 8px; }
+        .respondent-row .btn { min-width: 52px; padding: 0 10px;
+          font-size: 13px; min-height: 38px; }
+        .heat-detail { padding: 14px; }
+        .heat-detail .detail-title { font-size: 14px; }
         h1 { font-size: 27px; }
         .tabs button { font-size: 15px; }
       }
@@ -1097,7 +1107,7 @@
         }
         return '<div class="heat-detail"><p class="detail-title">' + esc(when) + " · " +
           okNames.length + "/" + total + "명 가능 (" + pct + "%)" +
-          (okNames.length === total ? ' <span style="color:var(--green)">전원 가능</span>' : "") + "</p>" +
+          (okNames.length === total ? ' <span class="nowrap" style="color:var(--green)">전원 가능</span>' : "") + "</p>" +
           '<p class="detail-label ok">가능해요 ' + okNames.length + "명</p>" + tags(okNames, "") +
           '<p class="detail-label no">안 돼요 ' + noNames.length + "명</p>" + tags(noNames, " no") +
           "</div>";
@@ -1255,9 +1265,9 @@
             var when = r.updatedAt ? new Date(r.updatedAt) : null;
             var whenText = when ? (when.getMonth() + 1) + "/" + when.getDate() + " " + pad(when.getHours()) + ":" + pad(when.getMinutes()) + " 입력" : "";
             html += '<div class="respondent-item"><div class="respondent-row"><div><strong>' + esc(r.name) + '</strong>' +
+              (whenText ? '<span class="respondent-when">' + esc(whenText) + "</span>" : "") +
               '<div class="small respondent-meta"><span>가능 ' + r.slots.length + "개</span>" +
-              "<span>" + (Array.isArray(r.unavailable) ? "안 됨 " + r.unavailable.length + "개" : "") + "</span>" +
-              "<span>" + esc(whenText) + "</span></div></div>" +
+              "<span>" + (Array.isArray(r.unavailable) ? "안 됨 " + r.unavailable.length + "개" : "") + "</span></div></div>" +
               (admin ? '<button class="btn danger small-btn" data-action="delete-response" data-key="' + esc(r.key) + '" data-name="' + esc(r.name) + '">삭제</button>' : "") +
               "</div>" +
               (r.note && r.note.trim() ? '<div class="note-box">' + esc(r.note.trim()) + "</div>" : "") +
