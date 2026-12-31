@@ -217,6 +217,7 @@
       }
       .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.1); }
       .tabs button .tab-count { color: var(--blue); font-size: 13.5px; margin-left: 2px; }
+      .place-frame { width: 100%; border: 0; display: block; min-height: 620px; background: transparent; }
       /* calendar */
       .cal-card { padding: 18px 14px; }
       .cal-month + .cal-month { margin-top: 26px; }
@@ -321,7 +322,7 @@
       }
       .bulk h3 { font-size: 15px; margin-bottom: 2px; }
       .bulk-label { font-size: 13px; font-weight: 700; color: var(--sub); margin: 14px 0 8px; }
-      .weekday-row { display: flex; gap: 6px; }
+      .weekday-row { display: flex; gap: 10px; }
       .weekday-chip {
         flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border-radius: 12px;
         border: 1.5px solid var(--line); background: #fff;
@@ -330,7 +331,7 @@
       .weekday-chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
       .bulk .segmented { background: #e8ebee; margin-bottom: 0; }
       .bulk-summary { font-size: 13.5px; color: var(--sub); margin: 12px 0; }
-      .bulk-actions { display: flex; gap: 8px; }
+      .bulk-actions { display: flex; gap: 12px; margin-top: 16px; }
       .bulk-actions .btn { width: auto; min-height: 50px; }
       .btn.btn-unavailable { flex: 1.4; background: var(--red); color: #fff; }
       .btn.btn-unavailable:hover { background: #d13438; }
@@ -1993,7 +1994,12 @@
         html += '<button type="button" role="tab"' + (includeInput ? ' data-action="friend-tab" data-tab="all"' : "") +
           ' aria-selected="' + (active === "all") + '">모두의 응답<span class="tab-count">' +
           (expectedCountOf(ev) === null ? responseCount + "명" : responseCount + "/" + expectedCountOf(ev) + "명") +
-          "</span></button></div>";
+          "</span></button>";
+        if (includeInput) {
+          html += '<button type="button" role="tab" data-action="friend-tab" data-tab="place" aria-selected="' +
+            (active === "place") + '">장소</button>';
+        }
+        html += "</div>";
         return html;
       }
       function renderFriend(notice) {
@@ -2001,7 +2007,7 @@
         var ev = state.currentEvent;
         var cands = candidatesOf(ev);
         var count = unavailableList().length;
-        var tab = state.friendTab === "all" ? "all" : "input";
+        var tab = state.friendTab === "all" || state.friendTab === "place" ? state.friendTab : "input";
         var html =
           appOpenBannerHTML() +
           hostButtonHTML() +
@@ -2012,6 +2018,16 @@
           '<button class="link-btn" data-action="friend-logout">다른 사람으로 입력</button></div>' +
           (notice ? '<div class="success-box">' + esc(notice) + "</div>" : "") +
           tabsHTML(tab, state.responses.length, true, ev);
+        if (tab === "place") {
+          var voterId = "friend:" + state.friend.name.replace(/:/g, " ") + ":" + state.friend.last4;
+          var placeSrc = "place.html?embed=1&event=" + encodeURIComponent(ev.id) +
+            "&name=" + encodeURIComponent(ev.name) + "&role=friend" +
+            "&voterId=" + encodeURIComponent(voterId) +
+            "&voterName=" + encodeURIComponent(state.friend.name);
+          html += '<iframe class="place-frame" id="place-frame" title="장소" src="' + esc(placeSrc) + '"></iframe>';
+          app.innerHTML = html;
+          return;
+        }
         if (tab === "all") {
           html += progressHTML(ev, state.responses.length, false) +
             '<p class="sub desc-note" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
@@ -2345,7 +2361,8 @@
         else if (action === "friend-tab") {
           var noteEl2 = document.getElementById("friend-note");
           if (noteEl2) state.note = noteEl2.value;
-          state.friendTab = el.getAttribute("data-tab") === "all" ? "all" : "input";
+          var requestedTab = el.getAttribute("data-tab");
+          state.friendTab = requestedTab === "all" || requestedTab === "place" ? requestedTab : "input";
           window.scrollTo(0, 0);
           if (state.friendTab === "all") {
             // 탭에 들어올 때마다 최신 응답을 다시 불러온다 (그 사이 다른 친구가 제출했을 수 있음)
@@ -2396,6 +2413,14 @@
           if (noteEl) state.note = noteEl.value;
           refreshFriendResponses({ toastOnSuccess: true });
         }
+      });
+
+      window.addEventListener("message", function (e) {
+        if (e.origin !== window.location.origin) return;
+        var d = e.data;
+        if (!d || d.type !== "meetup-place-height") return;
+        var frame = document.getElementById("place-frame");
+        if (frame && d.height > 300) frame.style.height = Math.ceil(d.height) + "px";
       });
 
       /* ---------- boot ---------- */
