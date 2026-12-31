@@ -409,6 +409,31 @@
       .guest-history-card { display:flex; flex-direction:column; gap:8px; }
       .guest-history-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
       .section-title:first-child { margin-top: 0; }
+      body.hide-desc .desc-note { display: none !important; }
+      .accordion { margin-top: 14px; }
+      .accordion-head {
+        width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 18px 20px; font: inherit; color: var(--ink); cursor: pointer; text-align: left;
+      }
+      .accordion-head h2 { margin: 0; font-size: 19px; }
+      .accordion-head .chev { flex: none; color: var(--faint); font-size: 20px; line-height: 1; transition: transform .15s ease; }
+      .accordion.open .accordion-head .chev { transform: rotate(90deg); }
+      .accordion-body { display: none; padding-top: 12px; }
+      .accordion.open .accordion-body { display: block; }
+      .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .switch { flex: none; position: relative; display: inline-block; width: 52px; height: 32px; cursor: pointer; }
+      .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+      .switch .track {
+        position: absolute; inset: 0; border-radius: 999px; background: #d7dce1; transition: background .15s ease; pointer-events: none;
+      }
+      .switch .track::after {
+        content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
+        border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); transition: transform .15s ease;
+      }
+      .switch input:checked + .track { background: var(--blue); }
+      .switch input:checked + .track::after { transform: translateX(20px); }
+      .switch input:focus-visible + .track { outline: 2px solid var(--blue); outline-offset: 2px; }
     </style>
   </head>
   <body>
@@ -459,7 +484,9 @@
         preservedUnavailable: [],
         preservedAvailable: [],
         busy: false,
-        account: null
+        account: null,
+        hideDesc: true,
+        accordion: { create: false, events: false, guest: false, settings: false }
       };
 
       /* ---------- utilities ---------- */
@@ -502,6 +529,40 @@
         catch (e) { return null; }
       }
       function inApp() { return !!nativeBridge(); }
+      /* 설명 숨기기: 저장값이 없으면 숨김이 기본값 */
+      function hideDescSaved() {
+        var b = nativeBridge();
+        try {
+          if (b && b.getHideDesc) {
+            var v = b.getHideDesc();
+            if (v === "1" || v === "0") return v === "1";
+          }
+        } catch (e) {}
+        try {
+          var saved = localStorage.getItem("yagsog-hide-desc");
+          if (saved === "1" || saved === "0") return saved === "1";
+        } catch (e) {}
+        return true;
+      }
+      function applyHideDesc() {
+        document.body.classList.toggle("hide-desc", !!state.hideDesc);
+        var t = document.getElementById("hide-desc-toggle");
+        if (t) t.checked = !!state.hideDesc;
+      }
+      function setHideDesc(on) {
+        state.hideDesc = !!on;
+        try { localStorage.setItem("yagsog-hide-desc", on ? "1" : "0"); } catch (e) {}
+        var b = nativeBridge();
+        try { if (b && b.saveHideDesc) b.saveHideDesc(on ? "1" : "0"); } catch (e) {}
+        applyHideDesc();
+      }
+      function accordionHTML(id, title, bodyHTML) {
+        var open = !!state.accordion[id];
+        return '<section class="accordion' + (open ? " open" : "") + '">' +
+          '<button type="button" class="accordion-head" data-action="toggle-accordion" data-acc="' + id +
+          '" aria-expanded="' + open + '"><h2>' + title + '</h2><span class="chev" aria-hidden="true">›</span></button>' +
+          '<div class="accordion-body">' + bodyHTML + "</div></section>";
+      }
       function saveAccountLocal(account) {
         try {
           if (account) localStorage.setItem("yagsog-user", JSON.stringify(account));
@@ -567,10 +628,11 @@
         var d = new Date(ts);
         return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + " 방문";
       }
-      function guestHistoryHTML() {
+      function guestHistoryHTML(inAccordion) {
         var rows = guestHistory();
         if (!rows.length) return "";
-        var html = '<h2 class="section-title">게스트로 참여한 약속 ' + rows.length + '개</h2><div class="stack">';
+        var html = inAccordion ? '<div class="stack">'
+          : '<h2 class="section-title">게스트로 참여한 약속 ' + rows.length + '개</h2><div class="stack">';
         rows.forEach(function (r) {
           html += '<div class="card guest-history-card"><div class="guest-history-head"><div><h3>' +
             esc(r.title || "약속") + '</h3><p class="small">' +
@@ -580,7 +642,10 @@
             '<button class="btn danger small-btn" data-action="delete-guest-history" data-id="' + esc(r.id) + '">삭제</button>' +
             '</div></div>';
         });
-        return html + '</div>';
+        html += '</div>';
+        return inAccordion
+          ? accordionHTML("guest", "게스트로 참여한 약속 " + rows.length + "개", html)
+          : html;
       }
       function appOpenBannerHTML() {
         if (inApp() || !/Android/i.test(navigator.userAgent || "")) return "";
@@ -588,7 +653,7 @@
         var intent = "intent://" + target.replace(/^https:\/\//, "") +
           "#Intent;scheme=https;package=com.namick.meetup;S.browser_fallback_url=" +
           encodeURIComponent(target) + ";end";
-        return '<div class="app-open-banner"><p>약속잡기 앱이 있으면 앱으로 열 수 있어요</p>' +
+        return '<div class="app-open-banner desc-note"><p>약속잡기 앱이 있으면 앱으로 열 수 있어요</p>' +
           '<a class="btn small-btn" style="text-decoration:none" href="' + esc(intent) + '">앱으로 열기</a></div>';
       }
 
@@ -845,7 +910,7 @@
       function expectedCountFieldHTML(id, value) {
         return '<label class="field"><span>목표 인원수 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<input type="number" id="' + id + '" min="1" max="999" step="1" inputmode="numeric" placeholder="예: 5" value="' + esc(value || "") + '"></label>' +
-          '<p class="small" style="margin:-6px 0 16px">설정하면 응답이 몇 명 모였는지 “응답 3/5명”처럼 보이고, 다 모이면 “전원 응답 완료”로 표시돼요. 비워두면 설정하지 않아요.</p>';
+          '<p class="small desc-note" style="margin:-6px 0 16px">설정하면 응답이 몇 명 모였는지 “응답 3/5명”처럼 보이고, 다 모이면 “전원 응답 완료”로 표시돼요. 비워두면 설정하지 않아요.</p>';
       }
       function allSlotKeys(ev) {
         var keys = [];
@@ -929,10 +994,10 @@
       function heatLegendHTML() {
         return '<div class="heat-legend"><div class="bar" aria-hidden="true"></div>' +
           '<div class="labels"><span>0% 가능</span><span>50%</span><span>100% 전원 가능</span></div>' +
-          '<p class="small" style="margin-top:6px">색이 진한 초록일수록 가능한 사람이 많고, 붉을수록 적어요. 칸을 누르면 누가 되는지 볼 수 있어요.</p></div>';
+          '<p class="small desc-note" style="margin-top:6px">색이 진한 초록일수록 가능한 사람이 많고, 붉을수록 적어요. 칸을 누르면 누가 되는지 볼 수 있어요.</p></div>';
       }
       function mineLegendHTML() {
-        return '<div class="mine-legend">' +
+        return '<div class="mine-legend desc-note">' +
           '<span><span class="swatch on" aria-hidden="true">✓</span>가능해요 (기본)</span>' +
           '<span><span class="swatch off" aria-hidden="true">✕</span>안 돼요</span></div>';
       }
@@ -977,7 +1042,7 @@
         var total = responses.length;
         if (!total) {
           return '<div class="heat-detail"><p class="detail-title">' + esc(when) + "</p>" +
-            '<p class="sub">아직 응답자가 없어요. 응답이 들어오면 가능한 사람과 안 되는 사람을 여기서 볼 수 있어요.</p></div>';
+            '<p class="sub desc-note">아직 응답자가 없어요. 응답이 들어오면 가능한 사람과 안 되는 사람을 여기서 볼 수 있어요.</p></div>';
         }
         var okNames = [], noNames = [];
         responses.forEach(function (r) {
@@ -1077,7 +1142,7 @@
         if (total === 0) {
           html += '<div class="recommend"><div class="label">가장 많이 겹치는 시간</div>' +
             '<p class="best">아직 응답이 없어요</p>' +
-            '<p class="sub" style="margin-top:4px">친구들이 입력하면 공통으로 가능한 시간이 여기에 보여요.</p></div>';
+            '<p class="sub desc-note" style="margin-top:4px">친구들이 입력하면 공통으로 가능한 시간이 여기에 보여요.</p></div>';
         } else {
           var bestCells = [];
           cands.forEach(function (c) {
@@ -1105,10 +1170,11 @@
           html += "</div>";
         }
         html += '<div class="card cal-card"><h2>' + (ev.mode === "weekday" ? "요일별 가능 비율" : "달력으로 보는 가능 비율") + "</h2>" +
-          '<p class="sub" style="margin-bottom:14px">' +
-          (total ? "응답자 " + total + "명 중 몇 명이 가능한지 색으로 표시해요." : "아직 응답자가 0명이에요. 응답이 들어오면 칸 색이 가능 비율만큼 진해져요.") +
+          '<p class="sub" style="margin-bottom:14px">응답자 ' + total + "명" +
+          '<span class="desc-note">' +
+          (total ? " 중 몇 명이 가능한지 색으로 표시해요." : "이에요. 응답이 들어오면 칸 색이 가능 비율만큼 진해져요.") +
           (ev.mode !== "weekday" && slotDefsOf(ev).length === 2 ? " 날짜 칸에서 위쪽이 낮, 아래쪽이 저녁이에요." : "") +
-          "</p>";
+          "</span></p>";
         if (ev.mode === "weekday") {
           html += slotHeadHTML(ev);
           cands.forEach(function (c) {
@@ -1197,7 +1263,7 @@
         state.view = "auth";
         app.innerHTML =
           "<h1>약속 잡기</h1>" +
-          '<p class="sub" style="margin-bottom:24px">이름과 비밀번호를 입력하면 내 공간으로 들어가요.<br>처음 입력하는 조합이면 그 자리에서 공간이 만들어져요.</p>' +
+          '<p class="sub desc-note" style="margin-bottom:24px">이름과 비밀번호를 입력하면 내 공간으로 들어가요.<br>처음 입력하는 조합이면 그 자리에서 공간이 만들어져요.</p>' +
           '<form id="auth-form" class="card">' +
           (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
           '<label class="field"><span>이름</span>' +
@@ -1206,7 +1272,7 @@
           '<input type="password" id="auth-pw" autocomplete="current-password" placeholder="4자 이상"></label>' +
           '<button class="btn" type="submit">들어가기</button></form>' +
           guestHistoryHTML() +
-          '<p class="security-note">가입 절차는 없어요. 이름+비밀번호 조합 자체가 내 공간이에요. 같은 이름이라도 비밀번호가 다르면 다른 공간이니, 비밀번호를 잊으면 그 공간으로 다시 들어갈 수 없어요. 개인정보는 수집하지 않아요. 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이라 민감한 정보는 입력하지 마세요.</p>';
+          '<p class="security-note desc-note">가입 절차는 없어요. 이름+비밀번호 조합 자체가 내 공간이에요. 같은 이름이라도 비밀번호가 다르면 다른 공간이니, 비밀번호를 잊으면 그 공간으로 다시 들어갈 수 없어요. 개인정보는 수집하지 않아요. 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이라 민감한 정보는 입력하지 마세요.</p>';
         document.getElementById("auth-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var name = document.getElementById("auth-name").value.trim();
@@ -1255,14 +1321,13 @@
         var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 13);
         var mode = state.createMode;
         var html = '<form id="create-form" class="card">' +
-          "<h2>새 약속 만들기</h2>" +
-          '<p class="sub" style="margin-bottom:16px">이름과 후보 날짜, 시간대를 정하면 공유 링크가 만들어져요.</p>' +
+          '<p class="sub desc-note" style="margin-bottom:16px">이름과 후보 날짜, 시간대를 정하면 공유 링크가 만들어져요.</p>' +
           '<div id="create-error"></div>' +
           '<label class="field"><span>약속 이름</span>' +
           '<input type="text" id="create-name" maxlength="40" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
           '<label class="field"><span>참고 사항 / 설명 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<textarea id="create-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요."></textarea></label>' +
-          '<p class="small" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 최대 500자까지 쓸 수 있어요.</p>' +
+          '<p class="small desc-note" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 최대 500자까지 쓸 수 있어요.</p>' +
           expectedCountFieldHTML("create-expected-count", "") +
           '<div class="segmented" role="group" aria-label="후보 방식">' +
           '<button type="button" data-action="create-mode" data-mode="date" aria-pressed="' + (mode === "date") + '">날짜 범위</button>' +
@@ -1274,18 +1339,18 @@
             '<span class="tilde">~</span>' +
             '<label class="field"><span>종료일</span><input type="date" id="create-end" value="' + toISODate(end) + '"></label>' +
             "</div>" +
-            '<p class="small" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
+            '<p class="small desc-note" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
         } else {
           html += '<label class="field"><span>후보 요일</span></label><div class="chip-row" style="margin-bottom:16px">';
           WEEKDAY_ORDER.forEach(function (wd) {
             html += '<button type="button" class="chip" data-action="create-weekday" data-wd="' + wd + '" aria-pressed="' +
               (state.createWeekdays.indexOf(wd) !== -1) + '">' + WEEKDAYS[wd] + "</button>";
           });
-          html += '</div><p class="small" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
+          html += '</div><p class="small desc-note" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
         }
         html += '<div style="margin-bottom:16px"><p style="font-size:14px;font-weight:600;margin-bottom:8px">시간대</p>' +
           slotSegmentedHTML("create-slots", state.createSlots) +
-          '<p class="small">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력해요.</p></div>' +
+          '<p class="small desc-note">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력해요.</p></div>' +
           '<button class="btn" type="submit">약속 만들고 링크 받기</button></form>';
         return html;
       }
@@ -1293,47 +1358,62 @@
         state.view = "admin";
         var html =  '<div class="top-row"><h1>내 약속</h1>' +
           '<button class="link-btn" data-action="logout">로그아웃</button></div>' +
-          '<p class="sub" style="margin-bottom:24px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·참고 사항·목표 인원수·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
-        html += createFormHTML();
-        html += '<h2 class="section-title">만든 약속 ' + state.events.length + "개</h2>";
+          '<p class="sub desc-note" style="margin-bottom:8px">약속을 만들어 링크를 공유하면, 친구들이 안 되는 날짜와 시간대만 입력해요. 나머지는 전부 가능한 걸로 봐요. 만든 약속은 수정 버튼으로 이름·참고 사항·목표 인원수·날짜·시간대를 바꿀 수 있고, 이미 들어온 응답은 그대로 보존돼요.</p>';
+        html += accordionHTML("create", "새 약속 만들기", createFormHTML());
+        var eventsBody = "";
         if (!state.events.length) {
-          html += '<div class="card empty-state"><strong>아직 만든 약속이 없어요</strong>위에서 첫 약속을 만들어보세요.</div>';
+          eventsBody = '<div class="card empty-state"><strong>아직 만든 약속이 없어요</strong><span class="desc-note">새 약속 만들기에서 첫 약속을 만들어보세요.</span></div>';
         } else {
-          html += '<div class="stack">';
+          eventsBody = '<div class="stack">';
           state.events.forEach(function (ev) {
             var count = state.responseCounts[ev.id] || 0;
-            html += '<div class="card event-card">' +
+            eventsBody += '<div class="card event-card">' +
               '<div class="event-head"><div><h3>' + esc(ev.name) + "</h3>" +
               descriptionHTML(ev, true) +
               '<p class="small">' + esc(eventSummary(ev)) + "</p></div>" +
               '<span class="badge-stack"><span class="badge">' + esc(responseProgressText(ev, count)) + "</span>" +
               completeBadgeHTML(ev, count) + "</span></div>" +
               progressHTML(ev, count, true) +
-              '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
-              '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div>' +
+              '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap></div>' +
               '<div class="btn-row">' +
-              '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">결과 보기</button>' +
-              '<button class="btn secondary small-btn" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="list">수정</button>' +
               '<button class="btn danger small-btn" data-action="delete-event" data-id="' + esc(ev.id) + '" data-name="' + esc(ev.name) + '">삭제</button>' +
+              '<button class="btn secondary small-btn" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="list">수정</button>' +
+              '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">결과 보기</button>' +
+              '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button>' +
               "</div></div>";
           });
-          html += "</div>";
+          eventsBody += "</div>";
         }
-        html += guestHistoryHTML();
-        html += '<h2 class="section-title">' + (state.account ? esc(state.account.name) + "님 설정" : "설정") + '</h2>' +
+        html += accordionHTML("events", "만든 약속 " + state.events.length + "개", eventsBody);
+        html += guestHistoryHTML(true);
+        var settingsBody =
+          '<div class="card" style="margin-bottom:12px"><div class="switch-row"><div>' +
+          "<h3>설명 숨기기</h3>" +
+          '<p class="sub desc-note" style="font-size:14px">안내·도움말 같은 부연설명을 숨겨요</p></div>' +
+          '<label class="switch"><input type="checkbox" id="hide-desc-toggle"' +
+          (state.hideDesc ? " checked" : "") + ' aria-label="설명 숨기기"><span class="track" aria-hidden="true"></span></label>' +
+          "</div></div>" +
           '<form id="pwchange-form" class="card">' +
           "<h3>비밀번호 변경</h3>" +
-          '<p class="sub" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
+          '<p class="sub desc-note" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
           '<div id="pwchange-msg"></div>' +
           '<label class="field"><span>지금 비밀번호</span><input type="password" id="pw-current" autocomplete="current-password"></label>' +
           '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="4자 이상"></label>' +
           '<label class="field"><span>새 비밀번호 확인</span><input type="password" id="pw-new2" autocomplete="new-password"></label>' +
           '<button class="btn secondary" type="submit">비밀번호 바꾸기</button></form>' +
-          '<p class="security-note">이 서비스는 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이에요. 공유 링크를 아는 사람은 그 약속의 응답(이름과 가능한 시간)을 볼 수 있고, 이름과 전화번호 뒷자리를 아는 사람은 그 사람의 응답을 수정할 수 있어요. 기술 지식이 있는 사람은 저장소 전체에 접근할 수도 있으니, 민감한 정보는 입력하지 말고 링크는 아는 친구들에게만 보내세요.</p>';
+          '<p class="security-note desc-note">이 서비스는 무료 외부 저장소를 브라우저에서 직접 쓰는 개인용 수준의 보안이에요. 공유 링크를 아는 사람은 그 약속의 응답(이름과 가능한 시간)을 볼 수 있고, 이름과 전화번호 뒷자리를 아는 사람은 그 사람의 응답을 수정할 수 있어요. 기술 지식이 있는 사람은 저장소 전체에 접근할 수도 있으니, 민감한 정보는 입력하지 말고 링크는 아는 친구들에게만 보내세요.</p>';
+        html += accordionHTML("settings",
+          state.account ? esc(state.account.name) + "님 설정" : "설정", settingsBody);
         app.innerHTML = html;
         bindAdminForms();
       }
       function bindAdminForms() {
+        var hideDescToggle = document.getElementById("hide-desc-toggle");
+        if (hideDescToggle) {
+          hideDescToggle.addEventListener("change", function () {
+            setHideDesc(hideDescToggle.checked);
+          });
+        }
         var createForm = document.getElementById("create-form");
         if (createForm) {
           createForm.addEventListener("submit", function (e) {
@@ -1366,6 +1446,8 @@
             setBusy(true);
             kvSet("event:" + id, JSON.stringify(ev)).then(function () {
               state.createSlots = "both";
+              state.accordion.create = false;
+              state.accordion.events = true;
               toast("약속이 만들어졌어요. 링크를 복사해 공유하세요");
               return loadAdmin().then(function () {
                 copyText(shareLink(id)).then(function () {
@@ -1517,14 +1599,14 @@
           '<button class="link-btn" data-action="edit-back" style="padding-left:0">← ' +
           (state.editReturnTo === "results" ? "결과로 돌아가기" : "약속 목록") + "</button>" +
           "<h1>약속 수정</h1>" +
-          '<p class="sub" style="margin-bottom:20px">이름과 참고 사항, 목표 인원수, 후보 날짜, 시간대를 바꿀 수 있어요. 공유 링크는 그대로예요.</p>' +
+          '<p class="sub desc-note" style="margin-bottom:20px">이름과 참고 사항, 목표 인원수, 후보 날짜, 시간대를 바꿀 수 있어요. 공유 링크는 그대로예요.</p>' +
           '<form id="edit-form" class="card">' +
           (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
           '<label class="field"><span>약속 이름</span>' +
           '<input type="text" id="edit-name" maxlength="40" value="' + esc(d.name) + '" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
           '<label class="field"><span>참고 사항 / 설명 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<textarea id="edit-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요.">' + esc(d.description || "") + "</textarea></label>" +
-          '<p class="small" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 비워두면 표시되지 않아요. 최대 500자까지 쓸 수 있어요.</p>' +
+          '<p class="small desc-note" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 비워두면 표시되지 않아요. 최대 500자까지 쓸 수 있어요.</p>' +
           expectedCountFieldHTML("edit-expected-count", d.expectedCount) +
           '<div class="segmented" role="group" aria-label="후보 방식">' +
           '<button type="button" data-action="edit-mode" data-mode="date" aria-pressed="' + (d.mode === "date") + '">날짜 범위</button>' +
@@ -1536,19 +1618,19 @@
             '<span class="tilde">~</span>' +
             '<label class="field"><span>종료일</span><input type="date" id="edit-end" value="' + esc(d.end) + '"></label>' +
             "</div>" +
-            '<p class="small" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
+            '<p class="small desc-note" style="margin:10px 0 16px">시작일부터 종료일까지 모든 날짜가 후보가 돼요. 최대 31일까지 고를 수 있어요.</p>';
         } else {
           html += '<label class="field"><span>후보 요일</span></label><div class="chip-row" style="margin-bottom:16px">';
           WEEKDAY_ORDER.forEach(function (wd) {
             html += '<button type="button" class="chip" data-action="edit-weekday" data-wd="' + wd + '" aria-pressed="' +
               (d.weekdays.indexOf(wd) !== -1) + '">' + WEEKDAYS[wd] + "</button>";
           });
-          html += '</div><p class="small" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
+          html += '</div><p class="small desc-note" style="margin-bottom:16px">날짜를 정하지 않고 요일만으로 가능한 시간을 모을 때 좋아요.</p>';
         }
         html += '<div style="margin-bottom:16px"><p style="font-size:14px;font-weight:600;margin-bottom:8px">시간대</p>' +
           slotSegmentedHTML("edit-slots", d.slotsVal) +
-          '<p class="small">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력하고, 결과도 그 시간대만 계산해요.</p></div>' +
-          '<div class="note-box" style="margin:0 0 16px">이미 들어온 응답은 그대로 보존돼요. 후보에서 빠진 날짜·시간대의 응답은 결과 계산에서만 제외되고, 다시 범위를 넓히면 되살아나요.</div>' +
+          '<p class="small desc-note">낮만 또는 저녁만으로 한정하면 친구들은 그 시간대만 입력하고, 결과도 그 시간대만 계산해요.</p></div>' +
+          '<div class="note-box desc-note" style="margin:0 0 16px">이미 들어온 응답은 그대로 보존돼요. 후보에서 빠진 날짜·시간대의 응답은 결과 계산에서만 제외되고, 다시 범위를 넓히면 되살아나요.</div>' +
           '<button class="btn" type="submit">수정 저장하기</button>' +
           '<button class="btn secondary" type="button" data-action="edit-back" style="margin-top:8px">취소</button>' +
           "</form>";
@@ -1633,7 +1715,7 @@
         var root = document.getElementById("modal-root");
         root.innerHTML =
           '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
-          "<h2>호스트 페이지</h2><p>이 약속을 만든 호스트의 비밀번호를 입력해주세요.</p>" +
+          "<h2>호스트 페이지</h2><p class=\"desc-note\">이 약속을 만든 호스트의 비밀번호를 입력해주세요.</p>" +
           '<form id="host-enter-form">' +
           '<div class="error-box" id="host-enter-error" style="display:none"></div>' +
           '<label class="field"><span>호스트 비밀번호</span>' +
@@ -1682,14 +1764,15 @@
           hostButtonHTML() +
           "<h1>" + esc(ev.name) + "</h1>" +
           descriptionHTML(ev) +
-          '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) + "<br>" +
+          '<p class="sub" style="margin-bottom:24px">' + esc(eventSummary(ev)) +
+          '<span class="desc-note"><br>' +
           (slotDefsOf(ev).length === 1
             ? "안 되는 날짜의 " + slotPhrase(ev) + "만 알려주세요."
             : "안 되는 날짜와 점심·저녁만 알려주세요.") +
-          " 나머지는 전부 가능한 걸로 볼게요.</p>" +
+          " 나머지는 전부 가능한 걸로 볼게요.</span></p>" +
           '<form id="friend-login-form" class="card">' +
           "<h2>누구신가요?</h2>" +
-          '<p class="sub" style="margin-bottom:16px">이름과 전화번호 뒷자리 4개로 본인 응답을 찾을 수 있어요. 따로 가입할 필요는 없어요.</p>' +
+          '<p class="sub desc-note" style="margin-bottom:16px">이름과 전화번호 뒷자리 4개로 본인 응답을 찾을 수 있어요. 따로 가입할 필요는 없어요.</p>' +
           (error ? '<div class="error-box">' + esc(error) + "</div>" : "") +
           '<label class="field"><span>이름</span>' +
           '<input type="text" id="friend-name" maxlength="20" autocomplete="name" placeholder="예: 홍길동"></label>' +
@@ -1697,7 +1780,7 @@
           '<input type="tel" id="friend-last4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리"></label>' +
           '<button class="btn" type="submit">입력하러 가기</button>' +
           "</form>" +
-          '<p class="security-note">전화번호 뒷자리는 화면에 표시되지 않고, 같은 이름인 사람을 구분하고 본인 응답을 다시 불러오는 데만 쓰여요.</p>';
+          '<p class="security-note desc-note">전화번호 뒷자리는 화면에 표시되지 않고, 같은 이름인 사람을 구분하고 본인 응답을 다시 불러오는 데만 쓰여요.</p>';
         document.getElementById("friend-login-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var name = document.getElementById("friend-name").value.trim();
@@ -1826,6 +1909,7 @@
           btn.disabled = disabled;
         });
         if (!summary) return;
+        summary.classList.toggle("desc-note", !state.bulkWeekdays.length);
         if (!state.bulkWeekdays.length) {
           summary.textContent = "요일을 고르면 그 요일 전체를 한 번에 바꿀 수 있어요. 예: 목요일 + 전체 + 안 돼요";
         } else if (targets.days === 0) {
@@ -1873,7 +1957,7 @@
           tabsHTML(tab, state.responses.length, true, ev);
         if (tab === "all") {
           html += progressHTML(ev, state.responses.length, false) +
-            '<p class="sub" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
+            '<p class="sub desc-note" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
             (state.refreshingResponses ? '<p class="small" role="status" style="margin:-4px 0 12px">최신 응답을 불러오는 중이에요…</p>' : "") +
             '<div class="stack" id="friend-results">' +
             resultsHTML(ev, state.responses, state.friend.name) +
@@ -1886,12 +1970,12 @@
         }
         html += '<div class="card cal-card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
           '<span class="badge" id="unavailable-count">' + (count === 0 ? "전부 돼요" : "안 돼요 " + count + "개") + "</span></div>" +
-          '<p class="sub">기본은 전부 가능해요. ' + (ev.mode === "weekday" ? "칸에서" : "달력 칸에서") +
+          '<p class="sub desc-note">기본은 전부 가능해요. ' + (ev.mode === "weekday" ? "칸에서" : "달력 칸에서") +
           " 안 되는 " + slotPhrase(ev) + "만 눌러 빨갛게 바꿔주세요. 다시 누르면 초록(가능)으로 돌아와요.</p>" +
           mineLegendHTML() +
           '<div class="bulk">' +
           "<h3>한 번에 정하기</h3>" +
-          '<p class="small">요일과 시간대를 고르고 버튼을 누르면 한 번에 바뀌어요.</p>' +
+          '<p class="small desc-note">요일과 시간대를 고르고 버튼을 누르면 한 번에 바뀌어요.</p>' +
           '<p class="bulk-label">요일</p><div class="weekday-row" role="group" aria-label="일괄 적용할 요일">';
         WEEKDAY_ORDER.forEach(function (wd) {
           html += '<button type="button" class="weekday-chip" data-action="bulk-weekday" data-wd="' + wd +
@@ -1900,7 +1984,7 @@
         });
         html += "</div>";
         if (slotDefsOf(ev).length === 1) {
-          html += '<p class="small" style="margin-top:12px">이 약속은 ' + slotPhrase(ev) + "만 받아요.</p>";
+          html += '<p class="small desc-note" style="margin-top:12px">이 약속은 ' + slotPhrase(ev) + "만 받아요.</p>";
         } else {
           html += '<p class="bulk-label">시간대</p>' +
             '<div class="segmented" role="group" aria-label="일괄 적용할 시간대">' +
@@ -1910,7 +1994,7 @@
             "</div>";
         }
         html +=
-          '<p class="bulk-summary" id="bulk-summary"></p>' +
+          '<p class="bulk-summary desc-note" id="bulk-summary"></p>' +
           '<div class="bulk-actions">' +
           '<button type="button" class="btn btn-unavailable" data-action="bulk-unavailable">안 돼요</button>' +
           '<button type="button" class="btn btn-available" data-action="bulk-available">돼요</button>' +
@@ -1941,7 +2025,7 @@
         }
         html += '<label class="field" style="margin:18px 0 0"><span>비고 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<textarea id="friend-note" maxlength="200" placeholder="예: 이날은 서울은 안 되고 안양만 돼요">' + esc(state.note) + "</textarea></label>" +
-          '<p class="small" style="margin-top:6px">적어두면 모두의 응답 탭에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
+          '<p class="small desc-note" style="margin-top:6px">적어두면 모두의 응답 탭에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
           "</div>" +
           '<div class="sticky-bar"><button class="btn" data-action="submit-response">' +
           (state.hasSubmitted ? "수정해서 다시 제출하기" : "제출하기") + "</button></div>";
@@ -2051,7 +2135,14 @@
         if (!el) return;
         var action = el.getAttribute("data-action");
 
-        if (action === "retry-admin") { bootAdmin(); }
+        if (action === "toggle-accordion") {
+          var acc = el.getAttribute("data-acc");
+          state.accordion[acc] = !state.accordion[acc];
+          var sec = el.closest(".accordion");
+          if (sec) sec.classList.toggle("open", !!state.accordion[acc]);
+          el.setAttribute("aria-expanded", state.accordion[acc] ? "true" : "false");
+        }
+        else if (action === "retry-admin") { bootAdmin(); }
         else if (action === "retry-friend") {
           var params = new URLSearchParams(window.location.search);
           loadFriend(params.get("event"));
@@ -2270,6 +2361,8 @@
           renderError("연결하지 못했어요", "인터넷 연결을 확인하고 다시 시도해주세요.", "retry-admin");
         });
       }
+      state.hideDesc = hideDescSaved();
+      applyHideDesc();
       var params = new URLSearchParams(window.location.search);
       var eventParam = params.get("event");
       if (eventParam) {
