@@ -127,6 +127,17 @@ body.guest .host-only{display:none!important}
 body.embedded{background:transparent}
 body.embedded .wrap{max-width:none;padding:0 0 8px}
 body.embedded .mapwrap{height:340px;min-height:300px}
+#votercount{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}
+.voterpop{position:fixed;inset:0;background:rgba(25,31,40,.45);z-index:30;display:none;align-items:center;justify-content:center;padding:20px}
+.voterpop.open{display:flex}
+.voterpopbox{background:#fff;width:100%;max-width:420px;max-height:80vh;overflow:auto;border-radius:20px;padding:16px 18px 18px}
+.voterpophead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.voterpophead .sortseg{flex:1}
+.voterpophead .sortseg button{flex:1}
+#voterpopclose{border:0;background:none;font-size:18px;font-weight:700;color:var(--sub);padding:4px 6px;line-height:1}
+.votername{font-size:15px;font-weight:600;color:#333d4b;padding:9px 2px;border-bottom:1px solid var(--line)}
+.votername:last-child{border-bottom:0}
+.voterempty{font-size:14px;color:var(--sub);padding:14px 2px;text-align:center}
 .linkbox textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;font-family:inherit;background:#fff;resize:none;height:50px;min-height:50px;text-align:left;align-content:center;overflow:hidden;white-space:nowrap}
 </style></head>
 <body>
@@ -169,6 +180,19 @@ body.embedded .mapwrap{height:340px;min-height:300px}
   <button class="addbtn host-only" id="add" type="button">후보 직접 추가</button>
   <div class="subbtns host-only">
     <button id="clearsample" type="button">예시 지우기</button>
+  </div>
+</div>
+
+<div class="voterpop" id="voterpop">
+  <div class="voterpopbox">
+    <div class="voterpophead">
+      <div class="sortseg">
+        <button id="voterpop-joined" type="button">참여한 사람</button>
+        <button id="voterpop-notyet" type="button">장소 투표 안 한 사람</button>
+      </div>
+      <button id="voterpopclose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div id="voterpoplist"></div>
   </div>
 </div>
 
@@ -567,6 +591,90 @@ function setSyncMsg(m){
  var el=document.getElementById("syncstate");
  if(el)el.textContent=m;
 }
+/* ---- 장소 투표 참여자 팝업 ----
+   참여한 사람 이름만 보여주고, 누가 어디에 투표했는지는 보여주지 않는다.
+   두 번째 탭은 일정(resp:)에 응답했는데 장소 투표를 안 한 사람이다. */
+var voterPopupTab="joined",voterPopupSchedule=null,voterPopupError=false;
+function joinedVoters(){
+ var vs=voteState(),ids=existingIds(),out=[];
+ Object.keys(vs.votes).forEach(function(vid){
+  var alloc=cleanAlloc(vs.votes[vid]&&vs.votes[vid].allocations),sum=0;
+  Object.keys(alloc).forEach(function(k){
+   if(ids[k])sum+=vs.allowStack?alloc[k]:Math.min(alloc[k],1);
+  });
+  if(sum>0){
+   var nm=(vs.votes[vid].name||"").trim();
+   if(!nm||(nm==="나"&&vid.indexOf("device:")===0))nm="이름 없음";
+   out.push({id:vid,name:nm});
+  }
+ });
+ out.sort(function(a,b){return a.name.localeCompare(b.name,"ko")});
+ return out;
+}
+function notVotedPeople(){
+ if(!voterPopupSchedule)return null;
+ var joinedIds={},hostNames={};
+ joinedVoters().forEach(function(v){
+  joinedIds[v.id]=true;
+  if(v.id.indexOf("host:")===0)hostNames[v.name]=true;
+ });
+ return voterPopupSchedule.filter(function(r){
+  return !joinedIds[r.friendId]&&!hostNames[r.name];
+ });
+}
+function renderVoterPopup(){
+ var joined=joinedVoters(),notYet=notVotedPeople();
+ document.getElementById("voterpop-joined").textContent="참여한 사람 "+joined.length;
+ document.getElementById("voterpop-notyet").textContent=
+  "장소 투표 안 한 사람"+(notYet?" "+notYet.length:"");
+ document.getElementById("voterpop-joined").className=voterPopupTab==="joined"?"on":"";
+ document.getElementById("voterpop-notyet").className=voterPopupTab==="notyet"?"on":"";
+ var list=document.getElementById("voterpoplist");
+ if(voterPopupTab==="notyet"&&!notYet){
+  list.innerHTML='<div class="voterempty">'+
+   (voterPopupError?"불러오지 못했어":"불러오는 중")+"</div>";
+  return;
+ }
+ var people=voterPopupTab==="joined"?joined:notYet;
+ list.innerHTML=people.length
+  ?people.map(function(v){return '<div class="votername">'+esc(v.name)+"</div>"}).join("")
+  :'<div class="voterempty">아직 없어</div>';
+}
+function openVoterPopup(){
+ voterPopupTab="joined";voterPopupSchedule=null;voterPopupError=false;
+ document.getElementById("voterpop").classList.add("open");
+ renderVoterPopup();
+ if(!isRealEvent()){voterPopupSchedule=[];renderVoterPopup();return}
+ var keyAtStart=currentKey;
+ pullSync().then(function(){
+  if(currentKey!==keyAtStart)return null;
+  return kvList("resp:"+keyAtStart+":");
+ }).then(function(rows){
+  if(!rows||currentKey!==keyAtStart)return;
+  var prefix="resp:"+keyAtStart+":",out=[];
+  rows.forEach(function(row){
+   var rest=String(row[0]).slice(prefix.length);
+   var idx=rest.lastIndexOf(":");
+   if(idx<0)return;
+   var namePart=rest.slice(0,idx),last4=rest.slice(idx+1),nm=namePart;
+   try{var v=JSON.parse(row[1]);if(v&&v.name)nm=String(v.name)}catch(e){}
+   out.push({name:nm,friendId:"friend:"+namePart.replace(/:/g," ")+":"+last4});
+  });
+  out.sort(function(a,b){return a.name.localeCompare(b.name,"ko")});
+  voterPopupSchedule=out;renderVoterPopup();
+ }).catch(function(){
+  if(currentKey!==keyAtStart)return;
+  voterPopupError=true;renderVoterPopup();
+ });
+}
+document.getElementById("voterpop-joined").onclick=function(){
+ voterPopupTab="joined";renderVoterPopup()};
+document.getElementById("voterpop-notyet").onclick=function(){
+ voterPopupTab="notyet";renderVoterPopup()};
+document.getElementById("voterpopclose").onclick=function(){
+ document.getElementById("voterpop").classList.remove("open")};
+document.getElementById("voterpop").addEventListener("click",function(e){
+ if(e.target===this)this.classList.remove("open")});
 function renderVoteBox(){
  var vs=voteState(),vt=voteTotals(),win=winnersOf(vt.totals);
  var used=myUsed(),remain=Math.max(0,vs.votesPerPerson-used);
@@ -581,10 +689,13 @@ function renderVoteBox(){
  document.getElementById("vppval").textContent=vs.votesPerPerson+"표";
  document.getElementById("vppminus").disabled=vs.votesPerPerson<=1;
  document.getElementById("vppplus").disabled=vs.votesPerPerson>=10;
- document.getElementById("vppinfo").textContent=
+ document.getElementById("vppinfo").innerHTML=
   "1인당 "+vs.votesPerPerson+"표 · "+(vs.allowStack?"같은 후보에 몰아주기 가능":"후보당 1표씩만 가능")+
-  (vt.voters?" · "+vt.voters+"명 투표":"")+
+  (vt.voters?' · <button id="votercount" type="button">'+vt.voters+"명 투표</button>":"")+
   (vt.over?" · 표 수 설정이 바뀌어 초과 투표가 있어":"");
+ var vc=document.getElementById("votercount");
+ if(vc)vc.onclick=openVoterPopup;
+ if(document.getElementById("voterpop").classList.contains("open"))renderVoterPopup();
  document.getElementById("sortvotes").className=sortMode==="votes"?"on":"";
  document.getElementById("sortorder").className=sortMode==="order"?"on":"";
  var banner=document.getElementById("winnerbanner");
@@ -922,13 +1033,6 @@ function renderList(){
   if(it.hours)detail+='<div class="lab">영업시간</div><div class="val">'+esc(it.hours)+"</div>";
   if(it.rating)detail+='<div class="lab">평점·후기</div><div class="val">'+esc(it.rating)+"</div>";
   if(it.area)detail+='<div class="lab">주소·지역</div><div class="val">'+esc(it.area)+"</div>";
-  var voterNames=[];
-  Object.keys(vs.votes).forEach(function(vid){
-   var a=cleanAlloc(vs.votes[vid]&&vs.votes[vid].allocations);
-   if(a[it.id])voterNames.push((vs.votes[vid].name||"이름 없음")+" "+effCount(a[it.id])+"표");
-  });
-  if(voterNames.length)detail+='<div class="lab">투표한 사람</div><div class="val">'+
-   esc(voterNames.join(", "))+"</div>";
   if(it.lat==null)detail+='<div class="lab">지도</div><div class="val">위치 미지정</div>';
   if(it.link)detail+='<div class="lab">원본 링크</div><div class="val"><a href="'+esc(it.link)+'" target="_blank" rel="noopener">지도 앱에서 열기</a></div>';
   var mine=effCount(alloc[it.id]||0);
