@@ -2024,7 +2024,7 @@
             "&name=" + encodeURIComponent(ev.name) + "&role=friend" +
             "&voterId=" + encodeURIComponent(voterId) +
             "&voterName=" + encodeURIComponent(state.friend.name);
-          html += '<iframe class="place-frame" id="place-frame" title="장소" src="' + esc(placeSrc) + '"></iframe>';
+          html += '<iframe class="place-frame" id="place-frame" title="장소" allow="web-share" src="' + esc(placeSrc) + '"></iframe>';
           app.innerHTML = html;
           return;
         }

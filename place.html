@@ -138,6 +138,9 @@ body.embedded .mapwrap{height:340px;min-height:300px}
 .votertable td{width:50%;text-align:left;vertical-align:top;font-size:15px;font-weight:600;color:#333d4b;padding:9px 8px;border-bottom:1px solid var(--line);word-break:keep-all}
 .votertable tr:last-child td{border-bottom:0}
 .votertable td.dim{color:var(--sub);font-size:14px;font-weight:500}
+.sharebtn{width:100%;margin-top:18px;border:1px solid var(--line);background:#fff;color:#333d4b;
+ border-radius:16px;padding:17px;font-size:16px;font-weight:800}
+.sharebtn:disabled{color:var(--sub)}
 .linkbox textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;font-family:inherit;background:#fff;resize:none;height:50px;min-height:50px;text-align:left;align-content:center;overflow:hidden;white-space:nowrap}
 </style></head>
 <body>
@@ -181,6 +184,7 @@ body.embedded .mapwrap{height:340px;min-height:300px}
   <div class="subbtns host-only">
     <button id="clearsample" type="button">예시 지우기</button>
   </div>
+  <button class="sharebtn" id="shareresult" type="button">결과 공유</button>
 </div>
 
 <div class="voterpop" id="voterpop">
@@ -1058,6 +1062,7 @@ function renderList(){
   });
   list.appendChild(card);
  });
+ document.getElementById("shareresult").style.display=isRealEvent()?"":"none";
  var anySample=state.items.some(function(i){return i.sample});
  document.getElementById("clearsample").style.display=anySample?"":"none";
  document.querySelector(".subbtns").style.display=anySample?"":"none";
@@ -1467,6 +1472,215 @@ document.getElementById("linkadd").onclick=function(){
  document.getElementById("linkinput").value="";
  window.addFromSharedText(v);
 };
+
+
+/* ---- 결과 공유 이미지 ----
+   가장 많이 겹치는 시간과 장소 3순위까지(동률 순위 건너뜀, 동률은 전부 포함)를
+   이미지 한 장으로 만들어 공유한다. 누가 어디에 투표했는지는 넣지 않는다. */
+var SHARE_WEEKDAYS=["일","월","화","수","목","금","토"];
+function shareSlotDefs(ev){
+ var defs=[{id:"lunch",label:"점심"},{id:"dinner",label:"저녁"}];
+ if(ev&&Array.isArray(ev.slots)&&ev.slots.length){
+  var f=defs.filter(function(sd){return ev.slots.indexOf(sd.id)!==-1});
+  if(f.length)return f;
+ }
+ return defs;
+}
+function shareCandidates(ev){
+ var out=[];
+ if(!ev)return out;
+ if(ev.mode==="weekday"){
+  [1,2,3,4,5,6,0].forEach(function(wd){
+   if(ev.weekdays&&ev.weekdays.indexOf(wd)!==-1)
+    out.push({id:"wd"+wd,label:SHARE_WEEKDAYS[wd]+"요일"});
+  });
+ }else if(ev.start&&ev.end){
+  var sp=String(ev.start).split("-"),ep=String(ev.end).split("-");
+  var d=new Date(+sp[0],+sp[1]-1,+sp[2]),end=new Date(+ep[0],+ep[1]-1,+ep[2]);
+  var guard=0;
+  while(d<=end&&guard<62){
+   var iso=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+   out.push({id:iso,label:(d.getMonth()+1)+"월 "+d.getDate()+"일 ("+SHARE_WEEKDAYS[d.getDay()]+")"});
+   d.setDate(d.getDate()+1);guard++;
+  }
+ }
+ return out;
+}
+function shareScheduleBest(ev,rows){
+ var cands=shareCandidates(ev),defs=shareSlotDefs(ev),valid=[];
+ cands.forEach(function(c){defs.forEach(function(sd){valid.push(c.id+"|"+sd.id)})});
+ var counts={},total=0;
+ (rows||[]).forEach(function(row){
+  try{
+   var v=JSON.parse(row[1]),slots;
+   if(v.mode==="unavailable"&&Array.isArray(v.unavailable)){
+    var un=v.unavailable.filter(function(k){return valid.indexOf(k)!==-1});
+    slots=valid.filter(function(k){return un.indexOf(k)===-1});
+   }else{
+    slots=(Array.isArray(v.slots)?v.slots:[]).filter(function(k){
+     return valid.indexOf(k)!==-1});
+   }
+   total++;
+   slots.forEach(function(k){counts[k]=(counts[k]||0)+1});
+  }catch(e){}
+ });
+ var best=0,cells=[];
+ cands.forEach(function(c){defs.forEach(function(sd){
+  var n=counts[c.id+"|"+sd.id]||0;
+  if(n>best)best=n;
+ })});
+ if(best>0)cands.forEach(function(c){defs.forEach(function(sd){
+  var n=counts[c.id+"|"+sd.id]||0;
+  if(n===best)cells.push({label:c.label+" "+sd.label,count:n});
+ })});
+ return{total:total,best:best,cells:cells};
+}
+function sharePlaceRanks(){
+ var vt=voteTotals(),out=[];
+ state.items.forEach(function(it,idx){
+  var votes=vt.totals[it.id]||0;
+  if(votes<=0)return;
+  var rank=1+state.items.filter(function(o){
+   return (vt.totals[o.id]||0)>votes}).length;
+  if(rank<=3)out.push({rank:rank,name:it.name,votes:votes,idx:idx});
+ });
+ out.sort(function(a,b){
+  return (a.rank-b.rank)||(b.votes-a.votes)||(a.idx-b.idx)});
+ return{voters:vt.voters,ranks:out};
+}
+function shareTruncate(ctx,text,maxW){
+ text=String(text||"");
+ if(ctx.measureText(text).width<=maxW)return text;
+ while(text.length>1&&ctx.measureText(text+"…").width>maxW)
+  text=text.slice(0,-1);
+ return text+"…";
+}
+function drawShareImage(title,sub,sched,places){
+ var W=1080,PAD=72,ROW=66;
+ var timeRows=sched.cells.slice(0,6);
+ var timeExtra=sched.cells.length-timeRows.length;
+ var H=PAD+72+50+44+58+Math.max(1,timeRows.length)*ROW+(timeExtra?50:0)
+      +48+58+Math.max(1,places.ranks.length)*ROW+84+PAD;
+ var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ var ctx=cv.getContext("2d");
+ ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+ ctx.textBaseline="alphabetic";
+ var y=PAD+54;
+ var titleSize=54;
+ ctx.font="800 "+titleSize+"px -apple-system,'Malgun Gothic',sans-serif";
+ while(titleSize>36&&ctx.measureText(title).width>W-PAD*2){
+  titleSize-=4;
+  ctx.font="800 "+titleSize+"px -apple-system,'Malgun Gothic',sans-serif";
+ }
+ ctx.fillStyle="#191f28";
+ ctx.fillText(shareTruncate(ctx,title,W-PAD*2),PAD,y);
+ y+=50;
+ ctx.font="600 30px -apple-system,'Malgun Gothic',sans-serif";
+ ctx.fillStyle="#6b7684";ctx.fillText(sub,PAD,y);
+ function section(label){
+  y+=44;
+  ctx.strokeStyle="#e8ecf1";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(PAD,y);ctx.lineTo(W-PAD,y);ctx.stroke();
+  y+=58;
+  ctx.font="800 32px -apple-system,'Malgun Gothic',sans-serif";
+  ctx.fillStyle="#3182f6";ctx.fillText(label,PAD,y);
+ }
+ function row(left,right,leftBold){
+  y+=ROW;
+  ctx.font=(leftBold?"800":"600")+" 38px -apple-system,'Malgun Gothic',sans-serif";
+  ctx.fillStyle="#191f28";
+  ctx.font="800 36px -apple-system,'Malgun Gothic',sans-serif";
+  var rw=ctx.measureText(right).width;
+  ctx.font=(leftBold?"800":"600")+" 38px -apple-system,'Malgun Gothic',sans-serif";
+  ctx.fillText(shareTruncate(ctx,left,W-PAD*2-rw-36),PAD,y);
+  ctx.font="800 36px -apple-system,'Malgun Gothic',sans-serif";
+  ctx.fillStyle="#3182f6";ctx.fillText(right,W-PAD-rw,y);
+ }
+ function emptyRow(text){
+  y+=ROW;
+  ctx.font="600 36px -apple-system,'Malgun Gothic',sans-serif";
+  ctx.fillStyle="#6b7684";ctx.fillText(text,PAD,y);
+ }
+ section("가장 많이 겹치는 시간");
+ if(!sched.total)emptyRow("아직 응답 없어");
+ else if(!timeRows.length)emptyRow("아직 겹치는 시간 없어");
+ else{
+  timeRows.forEach(function(c){
+   row(c.label,c.count+"/"+sched.total+"명"+(c.count===sched.total?" 전원 가능":""),false);
+  });
+  if(timeExtra){
+   y+=50;
+   ctx.font="600 30px -apple-system,'Malgun Gothic',sans-serif";
+   ctx.fillStyle="#6b7684";
+   ctx.fillText("외 "+timeExtra+"개 시간대도 "+sched.best+"명 겹쳐",PAD,y);
+  }
+ }
+ section("장소 순위");
+ if(!places.ranks.length)emptyRow("아직 투표 없어");
+ else places.ranks.forEach(function(r){
+  row(r.rank+"위  "+r.name,r.votes+"표",r.rank===1);
+ });
+ y+=84;
+ ctx.font="700 26px -apple-system,'Malgun Gothic',sans-serif";
+ ctx.fillStyle="#b0b8c1";
+ var foot="약속잡기";
+ ctx.fillText(foot,W-PAD-ctx.measureText(foot).width,y);
+ return cv;
+}
+function shareResultImage(){
+ var btn=document.getElementById("shareresult");
+ if(btn.disabled||!isRealEvent())return;
+ btn.disabled=true;btn.textContent="만드는 중";
+ var keyAtStart=currentKey;
+ pullSync().then(function(){
+  if(currentKey!==keyAtStart)throw new Error("changed");
+  return Promise.all([kvGet("event:"+keyAtStart),kvList("resp:"+keyAtStart+":")]);
+ }).then(function(res){
+  if(currentKey!==keyAtStart)throw new Error("changed");
+  var ev=null;
+  try{ev=res[0]?JSON.parse(res[0]):null}catch(e){}
+  var sched=shareScheduleBest(ev,res[1]||[]);
+  var places=sharePlaceRanks();
+  var title=((ev&&ev.name)||currentEventName||"약속")+" 결과";
+  var sub="일정 응답 "+sched.total+"명 · 장소 투표 "+places.voters+"명";
+  var cv=drawShareImage(title,sub,sched,places);
+  return new Promise(function(resolve,reject){
+   cv.toBlob(function(blob){
+    if(blob)resolve(blob);else reject(new Error("blob"));
+   },"image/png");
+  });
+ }).then(function(blob){
+  var name="약속잡기_결과.png";
+  if(window.AndroidBridge&&AndroidBridge.shareImage){
+   return new Promise(function(resolve){
+    var rd=new FileReader();
+    rd.onload=function(){
+     AndroidBridge.shareImage(String(rd.result).split(",")[1],name);
+     resolve();
+    };
+    rd.readAsDataURL(blob);
+   });
+  }
+  var file=null;
+  try{file=new File([blob],name,{type:"image/png"})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+   return navigator.share({files:[file]}).catch(function(e){
+    if(e&&e.name==="AbortError")return;
+    throw e;
+   });
+  }
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+ }).then(function(){
+  btn.disabled=false;btn.textContent="결과 공유";
+ }).catch(function(){
+  btn.disabled=false;btn.textContent="불러오지 못했어 다시 눌러줘";
+  setTimeout(function(){btn.textContent="결과 공유"},2600);
+ });
+}
+document.getElementById("shareresult").onclick=shareResultImage;
 
 renderList();focusDefault();needsFocus=false;
 window.addEventListener("resize",renderMap);
