@@ -1062,7 +1062,7 @@ function renderList(){
   });
   list.appendChild(card);
  });
- document.getElementById("shareresult").style.display=isRealEvent()?"":"none";
+ document.getElementById("shareresult").style.display=(isRealEvent()&&myRole==="host")?"":"none";
  var anySample=state.items.some(function(i){return i.sample});
  document.getElementById("clearsample").style.display=anySample?"":"none";
  document.querySelector(".subbtns").style.display=anySample?"":"none";
@@ -1629,7 +1629,7 @@ function drawShareImage(title,sub,sched,places){
 }
 function shareResultImage(){
  var btn=document.getElementById("shareresult");
- if(btn.disabled||!isRealEvent())return;
+ if(btn.disabled||!isRealEvent()||myRole!=="host")return;
  btn.disabled=true;btn.textContent="만드는 중";
  var keyAtStart=currentKey;
  pullSync().then(function(){
