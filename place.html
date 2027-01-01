@@ -131,13 +131,13 @@ body.embedded .mapwrap{height:340px;min-height:300px}
 .voterpop{position:fixed;inset:0;background:rgba(25,31,40,.45);z-index:30;display:none;align-items:center;justify-content:center;padding:20px}
 .voterpop.open{display:flex}
 .voterpopbox{background:#fff;width:100%;max-width:420px;max-height:80vh;overflow:auto;border-radius:20px;padding:16px 18px 18px}
-.voterpophead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.voterpophead .sortseg{flex:1}
-.voterpophead .sortseg button{flex:1}
+.voterpophead{display:flex;justify-content:flex-end;margin-bottom:2px}
 #voterpopclose{border:0;background:none;font-size:18px;font-weight:700;color:var(--sub);padding:4px 6px;line-height:1}
-.votername{font-size:15px;font-weight:600;color:#333d4b;padding:9px 2px;border-bottom:1px solid var(--line)}
-.votername:last-child{border-bottom:0}
-.voterempty{font-size:14px;color:var(--sub);padding:14px 2px;text-align:center}
+.votertable{width:100%;border-collapse:collapse}
+.votertable th{width:50%;text-align:left;font-size:13px;font-weight:800;color:var(--sub);padding:6px 8px;border-bottom:1px solid var(--line)}
+.votertable td{width:50%;text-align:left;vertical-align:top;font-size:15px;font-weight:600;color:#333d4b;padding:9px 8px;border-bottom:1px solid var(--line);word-break:keep-all}
+.votertable tr:last-child td{border-bottom:0}
+.votertable td.dim{color:var(--sub);font-size:14px;font-weight:500}
 .linkbox textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;font-family:inherit;background:#fff;resize:none;height:50px;min-height:50px;text-align:left;align-content:center;overflow:hidden;white-space:nowrap}
 </style></head>
 <body>
@@ -186,10 +186,6 @@ body.embedded .mapwrap{height:340px;min-height:300px}
 <div class="voterpop" id="voterpop">
   <div class="voterpopbox">
     <div class="voterpophead">
-      <div class="sortseg">
-        <button id="voterpop-joined" type="button">참여한 사람</button>
-        <button id="voterpop-notyet" type="button">장소 투표 안 한 사람</button>
-      </div>
       <button id="voterpopclose" type="button" aria-label="닫기">✕</button>
     </div>
     <div id="voterpoplist"></div>
@@ -594,7 +590,7 @@ function setSyncMsg(m){
 /* ---- 장소 투표 참여자 팝업 ----
    참여한 사람 이름만 보여주고, 누가 어디에 투표했는지는 보여주지 않는다.
    두 번째 탭은 일정(resp:)에 응답했는데 장소 투표를 안 한 사람이다. */
-var voterPopupTab="joined",voterPopupSchedule=null,voterPopupError=false;
+var voterPopupSchedule=null,voterPopupError=false;
 function joinedVoters(){
  var vs=voteState(),ids=existingIds(),out=[];
  Object.keys(vs.votes).forEach(function(vid){
@@ -624,24 +620,22 @@ function notVotedPeople(){
 }
 function renderVoterPopup(){
  var joined=joinedVoters(),notYet=notVotedPeople();
- document.getElementById("voterpop-joined").textContent="참여한 사람 "+joined.length;
- document.getElementById("voterpop-notyet").textContent=
-  "장소 투표 안 한 사람"+(notYet?" "+notYet.length:"");
- document.getElementById("voterpop-joined").className=voterPopupTab==="joined"?"on":"";
- document.getElementById("voterpop-notyet").className=voterPopupTab==="notyet"?"on":"";
- var list=document.getElementById("voterpoplist");
- if(voterPopupTab==="notyet"&&!notYet){
-  list.innerHTML='<div class="voterempty">'+
-   (voterPopupError?"불러오지 못했어":"불러오는 중")+"</div>";
-  return;
+ var rows=Math.max(joined.length,notYet?notYet.length:1,1),body="";
+ for(var i=0;i<rows;i++){
+  var a=joined[i]?esc(joined[i].name):(i===0&&!joined.length?"아직 없어":"");
+  var b,bDim=false;
+  if(!notYet){b=i===0?(voterPopupError?"불러오지 못했어":"불러오는 중"):"";bDim=true}
+  else if(notYet[i])b=esc(notYet[i].name);
+  else{b=i===0?"아직 없어":"";bDim=!notYet.length}
+  body+="<tr><td"+(joined.length?"":' class="dim"')+">"+a+"</td>"+
+   "<td"+(bDim?' class="dim"':"")+">"+b+"</td></tr>";
  }
- var people=voterPopupTab==="joined"?joined:notYet;
- list.innerHTML=people.length
-  ?people.map(function(v){return '<div class="votername">'+esc(v.name)+"</div>"}).join("")
-  :'<div class="voterempty">아직 없어</div>';
+ document.getElementById("voterpoplist").innerHTML=
+  '<table class="votertable"><thead><tr><th>참여</th><th>미참여</th></tr></thead>'+
+  "<tbody>"+body+"</tbody></table>";
 }
 function openVoterPopup(){
- voterPopupTab="joined";voterPopupSchedule=null;voterPopupError=false;
+ voterPopupSchedule=null;voterPopupError=false;
  document.getElementById("voterpop").classList.add("open");
  renderVoterPopup();
  if(!isRealEvent()){voterPopupSchedule=[];renderVoterPopup();return}
@@ -667,10 +661,6 @@ function openVoterPopup(){
   voterPopupError=true;renderVoterPopup();
  });
 }
-document.getElementById("voterpop-joined").onclick=function(){
- voterPopupTab="joined";renderVoterPopup()};
-document.getElementById("voterpop-notyet").onclick=function(){
- voterPopupTab="notyet";renderVoterPopup()};
 document.getElementById("voterpopclose").onclick=function(){
  document.getElementById("voterpop").classList.remove("open")};
 document.getElementById("voterpop").addEventListener("click",function(e){
