@@ -538,7 +538,7 @@
         busy: false,
         account: null,
         hideDesc: true,
-        accordion: { create: false, events: false, guest: false, settings: false }
+        accordion: { create: false, events: false, myvote: false, guest: false, settings: false }
       };
 
       /* ---------- utilities ---------- */
@@ -792,9 +792,12 @@
         return comboIdOf(name, pw).then(function (combo) {
           return kvGet("space:" + combo).then(function (raw) {
             var finish = function () {
-              state.account = { key: combo, name: name };
-              saveAccountLocal({ key: combo, name: name });
-              return loadAdmin();
+              var rec = null;
+              try { rec = JSON.parse(raw || "null"); } catch (e) { rec = null; }
+              var phone4 = rec && /^\d{4}$/.test(rec.phone4 || "") ? rec.phone4 : "";
+              state.account = { key: combo, name: name, phone4: phone4 };
+              saveAccountLocal({ key: combo, name: name, phone4: phone4 });
+              return loadAdmin().then(function () { return maybePromptPhone(); });
             };
             if (raw) return finish();
             // 방금 전 가입 방식(user:이름)으로 만든 계정이면 그 약속을 이 공간으로 옮긴다.
@@ -1299,6 +1302,184 @@
           document.getElementById("modal-cancel").focus();
         });
       }
+
+      function saveSpacePhone(phone4) {
+        return kvGet("space:" + state.account.key).then(function (raw) {
+          var rec = {};
+          try { rec = JSON.parse(raw || "{}") || {}; } catch (e) { rec = {}; }
+          rec.name = state.account.name;
+          if (!rec.createdAt) rec.createdAt = Date.now();
+          rec.phone4 = phone4;
+          return kvSet("space:" + state.account.key, JSON.stringify(rec));
+        }).then(function () {
+          state.account.phone4 = phone4;
+          saveAccountLocal({ key: state.account.key, name: state.account.name, phone4: phone4 });
+        });
+      }
+      // 호스트가 장소 화면에서 남긴 표(host:이름)를 게스트 정체성(friend:이름:뒷자리)으로 옮긴다.
+      // 게스트 표가 이미 있으면 그쪽을 정석으로 남기고 호스트 표는 지운다.
+      function migrateHostVotes(phone4) {
+        var name = state.account.name.replace(/:/g, " ");
+        var chain = Promise.resolve();
+        state.events.forEach(function (ev) {
+          chain = chain.then(function () {
+            var hostKey = "placevote:" + ev.id + ":host:" + name;
+            var friendKey = "placevote:" + ev.id + ":friend:" + name + ":" + phone4;
+            return Promise.all([kvGet(hostKey), kvGet(friendKey)]).then(function (vals) {
+              if (!vals[0]) return null;
+              if (vals[1]) return kvDelete(hostKey);
+              return kvSet(friendKey, vals[0]).then(function () { return kvDelete(hostKey); });
+            });
+          });
+        });
+        return chain;
+      }
+      // 전화번호 뒷자리를 바꿀 때 내 응답·투표를 새 뒷자리로 옮긴다.
+      function migratePhoneIdentity(old4, new4) {
+        var name = state.account.name;
+        var chain = Promise.resolve();
+        state.events.forEach(function (ev) {
+          chain = chain.then(function () {
+            var pairs = [
+              ["resp:" + ev.id + ":" + name + ":" + old4, "resp:" + ev.id + ":" + name + ":" + new4],
+              ["placevote:" + ev.id + ":friend:" + name.replace(/:/g, " ") + ":" + old4,
+               "placevote:" + ev.id + ":friend:" + name.replace(/:/g, " ") + ":" + new4]
+            ];
+            var c = Promise.resolve();
+            pairs.forEach(function (pair) {
+              c = c.then(function () {
+                return Promise.all([kvGet(pair[0]), kvGet(pair[1])]).then(function (vals) {
+                  if (!vals[0]) return null;
+                  if (vals[1]) return kvDelete(pair[0]);
+                  return kvSet(pair[1], vals[0]).then(function () { return kvDelete(pair[0]); });
+                });
+              });
+            });
+            return c.then(function () {
+              try {
+                var sess = JSON.parse(localStorage.getItem(friendSessionKey(ev.id)) || "null");
+                if (sess && sess.name === name && sess.last4 === old4) {
+                  sess.last4 = new4;
+                  localStorage.setItem(friendSessionKey(ev.id), JSON.stringify(sess));
+                  sessionStorage.setItem(friendSessionKey(ev.id), JSON.stringify(sess));
+                }
+              } catch (e) {}
+            });
+          });
+        });
+        return chain;
+      }
+      function phoneModal(isChange) {
+        return new Promise(function (resolve) {
+          var root = document.getElementById("modal-root");
+          root.innerHTML =
+            '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+            "<h2>" + (isChange ? "전화번호 뒷자리 변경" : "전화번호 뒷자리 입력") + "</h2>" +
+            '<p class="desc-note">내 투표에서 게스트로 참여할 때 쓸 전화번호 뒷자리 4개를 입력해주세요. 게스트 링크로 같은 이름·뒷자리로 입력한 응답·투표와 하나로 합쳐져요.</p>' +
+            '<form id="phone-form">' +
+            '<div class="error-box" id="phone-error" style="display:none"></div>' +
+            '<label class="field"><span>전화번호 뒷자리 4개</span>' +
+            '<input type="tel" id="phone-last4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리" value="' +
+            esc(state.account && state.account.phone4 ? state.account.phone4 : "") + '"></label>' +
+            '<div class="btn-row"><button class="btn secondary" type="button" id="phone-cancel">' +
+            (isChange ? "취소" : "나중에") + '</button>' +
+            '<button class="btn" type="submit" id="phone-ok">저장하기</button></div>' +
+            "</form></div></div>";
+          function close(val) { root.innerHTML = ""; resolve(val); }
+          function fail(msg) {
+            var box = document.getElementById("phone-error");
+            if (box) { box.textContent = msg; box.style.display = ""; }
+            var okBtn = document.getElementById("phone-ok");
+            if (okBtn) { okBtn.disabled = false; okBtn.textContent = "저장하기"; }
+          }
+          document.getElementById("phone-cancel").addEventListener("click", function () { close(null); });
+          root.querySelector(".modal-backdrop").addEventListener("click", function (e) {
+            if (e.target === e.currentTarget) close(null);
+          });
+          document.getElementById("phone-form").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var last4 = document.getElementById("phone-last4").value.trim();
+            if (!/^\d{4}$/.test(last4)) return fail("전화번호 뒷자리 숫자 4개를 입력해주세요.");
+            var okBtn = document.getElementById("phone-ok");
+            okBtn.disabled = true; okBtn.textContent = "저장 중…";
+            var old4 = state.account.phone4 || "";
+            var work = saveSpacePhone(last4).then(function () {
+              return migrateHostVotes(last4);
+            }).then(function () {
+              if (old4 && old4 !== last4) return migratePhoneIdentity(old4, last4);
+              return null;
+            });
+            work.then(function () {
+              toast("전화번호 뒷자리가 저장됐어요");
+              close(last4);
+            }).catch(function () { fail("저장에 실패했어요. 다시 시도해주세요."); });
+          });
+          document.getElementById("phone-last4").focus();
+        });
+      }
+      function maybePromptPhone() {
+        if (state.account && !state.account.phone4 && state.view === "admin") {
+          return phoneModal(false);
+        }
+        return Promise.resolve(null);
+      }
+      function pwModal() {
+        var root = document.getElementById("modal-root");
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+          "<h2>비밀번호 변경</h2>" +
+          '<p class="sub desc-note" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
+          '<form id="pwchange-form">' +
+          '<div id="pwchange-msg"></div>' +
+          '<label class="field"><span>지금 비밀번호</span><input type="password" id="pw-current" autocomplete="current-password"></label>' +
+          '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="4자 이상"></label>' +
+          '<label class="field"><span>새 비밀번호 확인</span><input type="password" id="pw-new2" autocomplete="new-password"></label>' +
+          '<div class="btn-row"><button class="btn secondary" type="button" id="pw-cancel">취소</button>' +
+          '<button class="btn" type="submit">비밀번호 바꾸기</button></div>' +
+          "</form></div></div>";
+        function close() { root.innerHTML = ""; }
+        document.getElementById("pw-cancel").addEventListener("click", close);
+        root.querySelector(".modal-backdrop").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) close();
+        });
+        document.getElementById("pwchange-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var msgBox = document.getElementById("pwchange-msg");
+          function fail(msg) { msgBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
+          var current = document.getElementById("pw-current").value;
+          var next = document.getElementById("pw-new").value;
+          var next2 = document.getElementById("pw-new2").value;
+          if (next.length < 4) return fail("새 비밀번호는 4자 이상으로 정해주세요.");
+          if (next !== next2) return fail("새 비밀번호 확인이 서로 달라요.");
+          setBusy(true);
+          comboIdOf(state.account.name, current).then(function (curCombo) {
+            if (curCombo !== state.account.key) { setBusy(false); fail("지금 비밀번호가 맞지 않아요."); return null; }
+            return comboIdOf(state.account.name, next).then(function (newCombo) {
+              var rec = { name: state.account.name, createdAt: Date.now() };
+              if (state.account.phone4) rec.phone4 = state.account.phone4;
+              return kvSet("space:" + newCombo, JSON.stringify(rec)).then(function () {
+                var chain = Promise.resolve();
+                state.events.forEach(function (ev) {
+                  chain = chain.then(function () {
+                    var copy = {};
+                    Object.keys(ev).forEach(function (k) { if (k !== "id") copy[k] = ev[k]; });
+                    copy.owner = newCombo; copy.ownerName = state.account.name;
+                    return kvSet("event:" + ev.id, JSON.stringify(copy));
+                  });
+                });
+                return chain.then(function () {
+                  state.account.key = newCombo;
+                  saveAccountLocal({ key: newCombo, name: state.account.name, phone4: state.account.phone4 || "" });
+                  setBusy(false);
+                  close();
+                  toast("비밀번호가 바뀌었어요. 다음부터는 새 비밀번호로 들어가세요");
+                });
+              });
+            });
+          }).catch(function () { setBusy(false); fail("변경에 실패했어요. 연결을 확인하고 다시 시도해주세요."); });
+        });
+        document.getElementById("pw-current").focus();
+      }
       function copyText(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           return navigator.clipboard.writeText(text);
@@ -1444,6 +1625,19 @@
           eventsBody += "</div>";
         }
         html += accordionHTML("events", "만든 약속 " + state.events.length + "개", eventsBody);
+        var myVoteBody = "";
+        if (!state.events.length) {
+          myVoteBody = '<div class="card empty-state"><strong>아직 만든 약속이 없어요</strong><span class="desc-note">약속을 만들면 여기서 게스트로 참여해 투표할 수 있어요.</span></div>';
+        } else {
+          myVoteBody = '<div class="stack">';
+          state.events.forEach(function (ev) {
+            myVoteBody += '<div class="card guest-history-card"><div class="guest-history-head"><div><h3>' +
+              esc(ev.name) + '</h3><p class="small">' + esc(eventSummary(ev)) + "</p></div></div>" +
+              '<div class="btn-row"><button class="btn small-btn" data-action="my-vote" data-id="' + esc(ev.id) + '">투표하러 가기</button></div></div>';
+          });
+          myVoteBody += "</div>";
+        }
+        html += accordionHTML("myvote", "내 투표", myVoteBody);
         html += guestHistoryHTML(true);
         var settingsBody =
           '<div class="card" style="margin-bottom:12px"><div class="switch-row"><div>' +
@@ -1452,14 +1646,11 @@
           '<label class="switch"><input type="checkbox" id="hide-desc-toggle"' +
           (state.hideDesc ? " checked" : "") + ' aria-label="설명 숨기기"><span class="track" aria-hidden="true"></span></label>' +
           "</div></div>" +
-          '<form id="pwchange-form" class="card">' +
-          "<h3>비밀번호 변경</h3>" +
-          '<p class="sub desc-note" style="margin-bottom:16px">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>' +
-          '<div id="pwchange-msg"></div>' +
-          '<label class="field"><span>지금 비밀번호</span><input type="password" id="pw-current" autocomplete="current-password"></label>' +
-          '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="4자 이상"></label>' +
-          '<label class="field"><span>새 비밀번호 확인</span><input type="password" id="pw-new2" autocomplete="new-password"></label>' +
-          '<button class="btn secondary" type="submit">비밀번호 바꾸기</button></form>' +
+          '<div class="card" style="margin-bottom:12px"><h3 style="margin-bottom:14px">계정</h3>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn secondary small-btn" data-action="open-pwchange">비밀번호 변경</button>' +
+          '<button class="btn secondary small-btn" data-action="open-phonechange">전화번호 뒷자리 변경</button>' +
+          "</div></div>" +
           '<p class="security-note desc-note">공유 링크를 아는 사람은 그 약속의 응답(이름과 가능한 시간)을 볼 수 있고, 이름과 전화번호 뒷자리를 아는 사람은 그 사람의 응답을 수정할 수 있어요. 민감한 정보는 입력하지 말고 링크는 아는 친구들에게만 보내세요.</p>' +
           '<div class="card" style="margin-top:12px"><h3>개인정보와 신고</h3>' +
           '<p class="sub desc-note" style="margin-bottom:14px">수집 정보와 삭제 방법은 처리방침에서 확인할 수 있어요</p>' +
@@ -1526,44 +1717,7 @@
             });
           });
         }
-        var pwForm = document.getElementById("pwchange-form");
-        if (pwForm) {
-          pwForm.addEventListener("submit", function (e) {
-            e.preventDefault();
-            var msgBox = document.getElementById("pwchange-msg");
-            function fail(msg) { msgBox.innerHTML = '<div class="error-box">' + esc(msg) + "</div>"; }
-            var current = document.getElementById("pw-current").value;
-            var next = document.getElementById("pw-new").value;
-            var next2 = document.getElementById("pw-new2").value;
-            if (next.length < 4) return fail("새 비밀번호는 4자 이상으로 정해주세요.");
-            if (next !== next2) return fail("새 비밀번호 확인이 서로 달라요.");
-            setBusy(true);
-            // 이름+비밀번호가 계정이므로, 비밀번호를 바꾸면 약속을 새 조합 공간으로 옮긴다.
-            comboIdOf(state.account.name, current).then(function (curCombo) {
-              if (curCombo !== state.account.key) { setBusy(false); fail("지금 비밀번호가 맞지 않아요."); return null; }
-              return comboIdOf(state.account.name, next).then(function (newCombo) {
-                return kvSet("space:" + newCombo, JSON.stringify({ name: state.account.name, createdAt: Date.now() })).then(function () {
-                  var chain = Promise.resolve();
-                  state.events.forEach(function (ev) {
-                    chain = chain.then(function () {
-                      var copy = {};
-                      Object.keys(ev).forEach(function (k) { if (k !== "id") copy[k] = ev[k]; });
-                      copy.owner = newCombo; copy.ownerName = state.account.name;
-                      return kvSet("event:" + ev.id, JSON.stringify(copy));
-                    });
-                  });
-                  return chain.then(function () {
-                    state.account.key = newCombo;
-                    saveAccountLocal({ key: newCombo, name: state.account.name });
-                    setBusy(false);
-                    msgBox.innerHTML = '<div class="success-box">비밀번호가 바뀌었어요. 다음부터는 새 비밀번호로 들어가세요.</div>';
-                    pwForm.reset();
-                  });
-                });
-              });
-            }).catch(function () { setBusy(false); fail("변경에 실패했어요. 연결을 확인하고 다시 시도해주세요."); });
-          });
-        }
+
       }
 
       /* ---------- admin: results ---------- */
@@ -1863,7 +2017,7 @@
       function ownResponseKey() {
         return "resp:" + state.currentEvent.id + ":" + state.friend.name + ":" + state.friend.last4;
       }
-      function enterFriend() {
+      function enterFriend(startTab) {
         renderLoading(state.friend.name + "님의 응답을 불러오는 중이에요");
         return Promise.all([kvGet(ownResponseKey()), loadResponses(state.currentEvent.id, state.currentEvent)])
           .then(function (results) {
@@ -1875,7 +2029,7 @@
             state.bulkSlot = "all";
             state.note = "";
             state.hasSubmitted = false;
-            state.friendTab = "input";
+            state.friendTab = startTab === "place" ? "place" : "input";
             state.selectedHeat = null;
             if (results[0]) {
               try {
@@ -2386,6 +2540,25 @@
             });
           });
         }
+        else if (action === "open-pwchange") { pwModal(); }
+        else if (action === "open-phonechange") { phoneModal(true); }
+        else if (action === "my-vote") {
+          var voteEventId = el.getAttribute("data-id");
+          var goVote = function () {
+            var ev = null;
+            state.events.forEach(function (e) { if (e.id === voteEventId) ev = e; });
+            if (!ev) return;
+            state.currentEvent = ev;
+            state.friend = { name: state.account.name, last4: state.account.phone4 };
+            try {
+              localStorage.setItem(friendSessionKey(ev.id), JSON.stringify(state.friend));
+              sessionStorage.setItem(friendSessionKey(ev.id), JSON.stringify(state.friend));
+            } catch (e) {}
+            enterFriend("place");
+          };
+          if (state.account && state.account.phone4) goVote();
+          else phoneModal(false).then(function (saved4) { if (saved4) goVote(); });
+        }
         else if (action === "host-enter") { openHostModal(); }
         else if (action === "friend-logout") {
           localStorage.removeItem(friendSessionKey(state.currentEvent.id));
@@ -2477,11 +2650,11 @@
           if (!raw) return false;
           var rec = null;
           try { rec = JSON.parse(raw); } catch (e) { rec = null; }
-          state.account = { key: saved.key, name: (rec && rec.name) || saved.name };
+          state.account = { key: saved.key, name: (rec && rec.name) || saved.name, phone4: (rec && /^\d{4}$/.test(rec.phone4 || "") ? rec.phone4 : "") };
           return true;
         }) : Promise.resolve(false);
         userCheck.then(function (ok) {
-          if (ok) { loadAdmin(); return null; }
+          if (ok) { loadAdmin().then(function () { return maybePromptPhone(); }); return null; }
           renderAuth();
           return null;
         }).catch(function () {

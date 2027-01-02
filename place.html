@@ -671,11 +671,12 @@ document.getElementById("voterpop").addEventListener("click",function(e){
 function renderVoteBox(){
  var vs=voteState(),vt=voteTotals(),win=winnersOf(vt.totals);
  var used=myUsed(),remain=Math.max(0,vs.votesPerPerson-used);
+ document.getElementById("myvoteinfo").style.display=myRole==="host"?"none":"";
  document.getElementById("myvoteinfo").textContent=
   (myVoterName?myVoterName+" · ":"")+"내 표 "+used+"/"+vs.votesPerPerson+
   " 사용 · 남은 표 "+remain+"표"+
   (myRole==="guest"&&isRealEvent()?" · 일정 탭에서 이름 입력하면 이름으로 합산돼":"");
- document.getElementById("clearvotes").style.display=used>0?"":"none";
+ document.getElementById("clearvotes").style.display=(used>0&&myRole!=="host")?"":"none";
  document.getElementById("hostrow").style.display=myRole==="host"?"":"none";
  document.getElementById("hostrow2").style.display=myRole==="host"?"":"none";
  document.getElementById("stacktoggle").checked=!!vs.allowStack;
@@ -706,6 +707,7 @@ function renderVoteBox(){
  else setSyncMsg(syncMsg);
 }
 function castVote(id,delta){
+ if(myRole==="host")return;
  var vs=voteState(),alloc=myAlloc();
  var cur=alloc[id]||0;
  var curEff=vs.allowStack?cur:Math.min(cur,1);
@@ -1040,10 +1042,10 @@ function renderList(){
    '<div class="votebar"><span class="votecount'+(vt.totals[it.id]?"":" zero")+'">'+
    vt.totals[it.id]+'표</span>'+
    '<span class="myvotes">'+(mine?"내 표 "+mine+"표":"")+'</span>'+
-   '<span class="votectl">'+
+   (myRole==="host"?"":'<span class="votectl">'+
    '<button type="button" data-vote="-1" '+(mine?"":"disabled")+'>− 회수</button>'+
    '<button type="button" data-vote="1" class="plus" '+((remain>0&&(vs.allowStack||mine<1))?"":"disabled")+'>+ 투표</button>'+
-   '</span></div>'+
+   '</span>')+'</div>'+
    '<div class="detail">'+detail+
    (myRole==="host"?'<div class="actions">'+
    '<button type="button" data-act="up">순위 위로</button>'+
