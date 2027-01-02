@@ -2447,6 +2447,19 @@
       applyHideDesc();
       var params = new URLSearchParams(window.location.search);
       var eventParam = params.get("event");
+      /* 카톡 안 브라우저는 앱 자동 연결이 안 걸리므로, 게스트 링크면
+         앱 열기를 한 번 자동으로 시도한다. 앱이 없으면 appcheck가 붙은
+         같은 주소로 돌아와 웹으로 이어지고, 다시 시도하지 않는다. */
+      if (eventParam && !params.get("appcheck") && !inApp() &&
+          /Android/i.test(navigator.userAgent || "") &&
+          /KAKAOTALK/i.test(navigator.userAgent || "")) {
+        var fallback = new URL(window.location.href);
+        fallback.searchParams.set("appcheck", "1");
+        var intentTarget = window.location.href.replace(/^https:\/\//, "");
+        window.location.href = "intent://" + intentTarget +
+          "#Intent;scheme=https;package=com.namick.meetup;S.browser_fallback_url=" +
+          encodeURIComponent(fallback.toString()) + ";end";
+      }
       if (eventParam) {
         var bootSaved = savedAccountLocal();
         if (bootSaved && bootSaved.key) state.account = { key: bootSaved.key, name: bootSaved.name || "" };
