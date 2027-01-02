@@ -2117,8 +2117,7 @@
             state.note = "";
             state.hasSubmitted = false;
             state.friendTab = startTab === "place" ? "place" : "schedule";
-            state.accordion.friendInput = true;
-            state.accordion.friendAll = false;
+            state.friendSection = "input";
             state.selectedHeat = null;
             if (results[0]) {
               try {
@@ -2352,12 +2351,13 @@
           respondentsHTML(state.responses, false, ev) +
           '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
           "</div>";
-        var allTitle = '모두의 응답 <span class="tab-count">' +
+        var section = state.friendSection === "all" ? "all" : "input";
+        var segHtml = '<div class="segmented" role="group" aria-label="일정 화면 구분" style="margin-bottom:16px">' +
+          '<button type="button" data-action="friend-section" data-sec="input" aria-pressed="' + (section === "input") + '">내 일정 입력</button>' +
+          '<button type="button" data-action="friend-section" data-sec="all" aria-pressed="' + (section === "all") + '">모두의 응답 <span class="tab-count">' +
           (expectedCountOf(ev) === null ? state.responses.length + "명" : state.responses.length + "/" + expectedCountOf(ev) + "명") +
-          "</span>";
-        app.innerHTML = headHtml +
-          accordionHTML("friendInput", "내 일정 입력", html) +
-          accordionHTML("friendAll", allTitle, allBody);
+          "</span></button></div>";
+        app.innerHTML = headHtml + segHtml + (section === "all" ? allBody : html);
         updateBulkUI();
       }
       // 방금 제출한 내 응답을 목록에 즉시 반영한다.
@@ -2443,16 +2443,15 @@
           // 1) 내 응답을 즉시 반영해 모두의 응답 탭을 바로 보여주고
           state.responses = upsertOwnResponse(state.responses, own);
           state.friendTab = "schedule";
-          state.accordion.friendInput = false;
-          state.accordion.friendAll = true;
+          state.friendSection = "all";
           state.selectedHeat = null;
           // 2) 이어서 전체 응답을 다시 불러와 다른 친구 응답까지 최신으로 맞춘다
           return refreshFriendResponses({
             notice: "제출됐어요. 모두의 응답에 바로 반영됐어요.",
             own: own
           }).then(function () {
-            var head = app.querySelector('[data-acc="friendAll"]');
-            if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
+            var seg = app.querySelector('[data-action="friend-section"]');
+            if (seg) seg.scrollIntoView({ behavior: "smooth", block: "start" });
           });
         }).catch(function () {
           state.submitting = false;
@@ -2705,6 +2704,13 @@
           state.responsesSeq++;
           state.refreshingResponses = false;
           renderFriendLogin();
+        }
+        else if (action === "friend-section") {
+          var noteEl4 = document.getElementById("friend-note");
+          if (noteEl4) state.note = noteEl4.value;
+          state.friendSection = el.getAttribute("data-sec") === "all" ? "all" : "input";
+          if (state.friendSection === "all") refreshFriendResponses({});
+          else renderFriend();
         }
         else if (action === "friend-tab") {
           var noteEl2 = document.getElementById("friend-note");
