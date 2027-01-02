@@ -385,6 +385,15 @@
         border-top: 1px solid var(--line);
       }
       .sticky-spacer { height: 96px; }
+      #ptr-indicator {
+        position: fixed; top: -8px; left: 50%; z-index: 60; width: 40px; height: 40px;
+        margin-left: -20px; border-radius: 50%; background: #fff;
+        box-shadow: 0 2px 10px rgba(0,0,0,.16);
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; pointer-events: none; transform: translate(-50%,0);
+      }
+      #ptr-indicator.spinning svg { animation: ptr-spin .8s linear infinite; }
+      @keyframes ptr-spin { to { transform: rotate(360deg); } }
       .spinner-wrap { text-align: center; padding: 80px 0; color: var(--sub); font-weight: 600; }
       .spinner {
         width: 36px; height: 36px; margin: 0 auto 16px; border-radius: 50%;
@@ -1683,11 +1692,12 @@
               '<span class="badge-stack"><span class="badge">' + esc(responseProgressText(ev, count)) + "</span>" +
               completeBadgeHTML(ev, count) + "</span></div>" +
               progressHTML(ev, count, true) +
-              '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap></div>' +
+              '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
+              '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div>' +
               '<div class="btn-row">' +
               '<button class="btn danger small-btn" data-action="delete-event" data-id="' + esc(ev.id) + '" data-name="' + esc(ev.name) + '">삭제</button>' +
-              '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">결과 보기</button>' +
-              '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button>' +
+              '<button class="btn secondary small-btn" data-action="view-results" data-id="' + esc(ev.id) + '">수정 및 결과</button>' +
+              '<button class="btn small-btn" data-action="share-result" data-id="' + esc(ev.id) + '">결과 공유</button>' +
               "</div></div>";
           });
           eventsBody += "</div>";
@@ -1827,20 +1837,16 @@
           descriptionHTML(ev) +
           '<p class="sub" style="margin-bottom:20px">' + esc(eventSummary(ev)) + " · " + esc(responseProgressText(ev, state.responses.length)) + "</p>" +
           progressHTML(ev, state.responses.length, false) +
-          '<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:10px">친구들에게 보낼 링크</h3>' +
-          '<div class="share-row"><input type="text" readonly value="' + esc(shareLink(ev.id)) + '" aria-label="공유 링크" data-select-on-tap>' +
-          '<button class="btn small-btn" data-action="copy-link" data-id="' + esc(ev.id) + '">링크 복사</button></div></div>' +
-          '<button class="btn secondary" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="results" style="margin-bottom:16px">약속 수정하기</button>' +
           (featuresOf(ev).schedule
             ? tabsHTML("all", state.responses.length, false, ev) +
               '<div class="stack">' +
               resultsHTML(ev, state.responses, null) +
               respondentsHTML(state.responses, true, ev) +
-              '<button class="btn secondary" data-action="refresh-results">응답 새로고침</button>' +
               "</div>"
             : '<div class="card empty-state"><strong>일정 정하기는 꺼져 있어요</strong>' +
               '<span class="desc-note">활성화하면 친구들이 가능한 시간을 입력할 수 있어요.</span>' +
-              '<button class="btn" data-action="enable-feature" data-f="schedule" style="margin-top:14px">일정 정하기 활성화</button></div>');
+              '<button class="btn" data-action="enable-feature" data-f="schedule" style="margin-top:14px">일정 정하기 활성화</button></div>') +
+          '<button class="btn secondary" data-action="edit-event" data-id="' + esc(ev.id) + '" data-from="results" style="margin-top:16px">약속 수정하기</button>';
         window.scrollTo(0, 0);
       }
 
@@ -2359,7 +2365,6 @@
           '<div class="stack" id="friend-results">' +
           resultsHTML(ev, state.responses, state.friend.name) +
           respondentsHTML(state.responses, false, ev) +
-          '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
           "</div>";
         var section = state.friendSection === "all" ? "all" : "input";
         var segHtml = '<div class="segmented" role="group" aria-label="일정 화면 구분" style="margin-bottom:16px">' +
@@ -2602,7 +2607,7 @@
         }
         else if (action === "view-results") { openResults(el.getAttribute("data-id")); }
         else if (action === "back-admin") { loadAdmin(); }
-        else if (action === "refresh-results") { openResults(state.currentEvent.id); }
+        else if (action === "share-result") { shareResultImage(el.getAttribute("data-id"), el); }
         else if (action === "delete-event") {
           var eventId = el.getAttribute("data-id");
           var eventName = el.getAttribute("data-name");
@@ -2790,6 +2795,169 @@
           if (Math.abs(nextH - curH) > 2) frame.style.height = nextH + "px";
         }
       });
+
+
+      /* ---------- 결과 공유 이미지 (만든 약속 목록에서) ---------- */
+      function shareResultImage(eventId, btn) {
+        var oldLabel = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = "만드는 중"; }
+        function done() { if (btn) { btn.disabled = false; btn.textContent = oldLabel; } }
+        Promise.all([
+          kvGet("event:" + eventId),
+          kvList("resp:" + eventId + ":"),
+          kvGet("placecfg:" + eventId),
+          kvList("placevote:" + eventId + ":")
+        ]).then(function (parts) {
+          if (!parts[0]) throw new Error("no event");
+          var ev = JSON.parse(parts[0]); ev.id = eventId;
+          var responses = parseResponses(parts[1], ev);
+          var cfg = parts[2] ? JSON.parse(parts[2]) : { candidates: [] };
+          var cands = Array.isArray(cfg.candidates) ? cfg.candidates : [];
+          var totals = {};
+          cands.forEach(function (c) { totals[c.id] = 0; });
+          var voterCount = 0;
+          (parts[3] || []).forEach(function (row) {
+            var v = null;
+            try { v = JSON.parse(row[1]); } catch (e) {}
+            var alloc = (v && v.alloc) || {};
+            var sum = 0;
+            Object.keys(alloc).forEach(function (cid) {
+              if (cid in totals) { totals[cid] += Number(alloc[cid]) || 0; sum += Number(alloc[cid]) || 0; }
+            });
+            if (sum > 0) voterCount++;
+          });
+          var feat = featuresOf(ev);
+          var lines = [];
+          if (feat.schedule) {
+            var cells = cellsOf(responses);
+            var best = 0, bestList = [];
+            candidatesOf(ev).forEach(function (c) {
+              slotDefsOf(ev).forEach(function (sd) {
+                var n = (cells[c.id + "|" + sd.id] || []).length;
+                if (n > best) { best = n; bestList = [{ cand: c, slot: sd, n: n }]; }
+                else if (n === best && n > 0) bestList.push({ cand: c, slot: sd, n: n });
+              });
+            });
+            lines.push({ head: "가장 많이 겹치는 시간" });
+            if (!responses.length) lines.push({ text: "아직 응답 없어" });
+            else if (!best) lines.push({ text: "아직 겹치는 시간 없어" });
+            else {
+              bestList.slice(0, 6).forEach(function (b) {
+                lines.push({ text: b.cand.label + " (" + b.cand.sub.replace("요일", "") + ") " +
+                  (b.slot.id === "lunch" ? "점심" : "저녁") + " · " + b.n + "/" + responses.length + "명" +
+                  (b.n === responses.length ? " · 전원 가능" : "") });
+              });
+              if (bestList.length > 6) lines.push({ text: "외 " + (bestList.length - 6) + "개 시간대도 " + best + "명 겹쳐" });
+            }
+          }
+          if (feat.place) {
+            lines.push({ head: "장소 순위" });
+            var ranked = cands.map(function (c) { return { name: c.name || "이름 없음", votes: totals[c.id] || 0 }; })
+              .filter(function (r) { return r.votes > 0; })
+              .sort(function (a, b) { return b.votes - a.votes; });
+            if (!ranked.length) lines.push({ text: "아직 투표 없어" });
+            else ranked.forEach(function (r) {
+              var rank = 1 + ranked.filter(function (x) { return x.votes > r.votes; }).length;
+              if (rank <= 3) lines.push({ text: rank + "위 " + r.name + " · " + r.votes + "표", bold: rank === 1 });
+            });
+          }
+          var W = 1080, pad = 72, y = 0;
+          var cv = document.createElement("canvas");
+          var ctx = cv.getContext("2d");
+          function font(size, weight) { return (weight || 400) + " " + size + "px 'Pretendard Variable', Pretendard, sans-serif"; }
+          var height = pad + 64 + 44 + 30;
+          lines.forEach(function (l) { height += l.head ? 84 : 52; });
+          height += 70 + pad;
+          cv.width = W; cv.height = height;
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, height);
+          y = pad;
+          ctx.fillStyle = "#191f28"; ctx.font = font(52, 800);
+          ctx.fillText(ev.name + " 결과", pad, y + 52); y += 64;
+          ctx.fillStyle = "#6b7684"; ctx.font = font(30, 500);
+          ctx.fillText("일정 응답 " + responses.length + "명 · 장소 투표 " + voterCount + "명", pad, y + 36); y += 74;
+          lines.forEach(function (l) {
+            if (l.head) {
+              y += 34;
+              ctx.fillStyle = "#2563eb"; ctx.font = font(32, 800);
+              ctx.fillText(l.head, pad, y + 32); y += 50;
+            } else {
+              ctx.fillStyle = "#191f28"; ctx.font = font(36, l.bold ? 800 : 500);
+              var text = l.text;
+              while (ctx.measureText(text).width > W - pad * 2 && text.length > 4) text = text.slice(0, -2);
+              if (text !== l.text) text += "…";
+              ctx.fillText(text, pad, y + 36); y += 52;
+            }
+          });
+          y += 40;
+          ctx.fillStyle = "#8b95a1"; ctx.font = font(26, 600);
+          ctx.fillText("약속잡기", pad, y + 26);
+          var dataUrl = cv.toDataURL("image/png");
+          if (window.AndroidBridge && AndroidBridge.shareImage) {
+            AndroidBridge.shareImage(dataUrl.split(",")[1], "약속잡기_결과.png");
+            done(); return;
+          }
+          cv.toBlob(function (blob) {
+            var file = new File([blob], "약속잡기_결과.png", { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file] }).then(done, done);
+            } else {
+              var a = document.createElement("a");
+              a.href = URL.createObjectURL(blob); a.download = "약속잡기_결과.png"; a.click();
+              setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+              done();
+            }
+          }, "image/png");
+        }).catch(function () {
+          done();
+          toast("불러오지 못했어 다시 눌러줘");
+        });
+      }
+
+      /* ---------- 당겨서 새로고침 ---------- */
+      (function () {
+        var startY = null, pulling = 0, refreshing = false;
+        var ind = document.createElement("div");
+        ind.id = "ptr-indicator";
+        ind.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+        document.body.appendChild(ind);
+        function refreshable() {
+          return state.view === "admin-results" || state.view === "admin" || state.view === "friend";
+        }
+        document.addEventListener("touchstart", function (e) {
+          if (refreshing || !refreshable() || window.scrollY > 0) { startY = null; return; }
+          startY = e.touches[0].clientY; pulling = 0;
+        }, { passive: true });
+        document.addEventListener("touchmove", function (e) {
+          if (startY === null || refreshing) return;
+          pulling = e.touches[0].clientY - startY;
+          if (pulling <= 0) { ind.style.opacity = "0"; return; }
+          var dist = Math.min(pulling * 0.5, 64);
+          ind.style.opacity = String(Math.min(1, pulling / 70));
+          ind.style.transform = "translate(-50%," + dist + "px) rotate(" + (pulling * 2.2) + "deg)";
+        }, { passive: true });
+        document.addEventListener("touchend", function () {
+          if (startY === null) return;
+          var go = pulling > 80 && refreshable() && !refreshing;
+          startY = null; pulling = 0;
+          if (!go) { ind.style.opacity = "0"; ind.style.transform = "translate(-50%,0)"; return; }
+          refreshing = true;
+          ind.style.opacity = "1";
+          ind.style.transform = "translate(-50%,56px)";
+          ind.classList.add("spinning");
+          var done = function () {
+            refreshing = false;
+            ind.classList.remove("spinning");
+            ind.style.opacity = "0";
+            ind.style.transform = "translate(-50%,0)";
+          };
+          var p;
+          if (state.view === "admin-results" && state.currentEvent) p = openResults(state.currentEvent.id);
+          else if (state.view === "friend" && state.currentEvent) p = refreshFriendResponses({});
+          else p = loadAdmin();
+          Promise.resolve(p).then(done, done);
+          setTimeout(done, 6000);
+        }, { passive: true });
+      })();
 
       /* ---------- boot ---------- */
       function bootAdmin() {
