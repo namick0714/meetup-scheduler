@@ -42,6 +42,10 @@ button{font-family:inherit;cursor:pointer}
 .rowname{font-size:16px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rowsub{font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chev{flex:none;color:#b0b8c1;font-size:18px;transition:transform .15s}
+.card{position:relative}
+.draghandle{position:absolute;right:6px;top:14px;width:36px;height:40px;border:0;background:none;color:#b0b8c1;font-size:20px;line-height:1;cursor:grab;touch-action:none;z-index:3;padding:0}
+.card.has-handle .row{padding-right:44px}
+.card.dragging{opacity:.92;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:5}
 .card.open .chev{transform:rotate(90deg)}
 .detail{display:none;padding:2px 16px 16px 56px;font-size:14px;line-height:1.65}
 .card.open .detail{display:block}
@@ -1090,11 +1094,17 @@ function renderList(){
    '</span>')+'</div>'+
    '<div class="detail">'+detail+
    (myRole==="host"?'<div class="actions">'+
-   '<button type="button" data-act="up">순위 위로</button>'+
-   '<button type="button" data-act="down">순위 아래로</button>'+
    '<button type="button" data-act="edit">수정</button>'+
    '<button type="button" data-act="del" class="danger">삭제</button>'+
    "</div>":"")+"</div>";
+  if(myRole==="host"){
+   card.classList.add("has-handle");
+   var handle=document.createElement("button");
+   handle.type="button";handle.className="draghandle";handle.textContent="\u2261";
+   handle.setAttribute("aria-label","꾹 눌러 순서 이동");
+   card.appendChild(handle);
+   bindDragHandle(handle,card);
+  }
   card.querySelector(".row").addEventListener("click",function(){select(it.id,false)});
   card.querySelectorAll("[data-act]").forEach(function(btn){
    btn.addEventListener("click",function(){act(it.id,btn.getAttribute("data-act"))});
@@ -1110,6 +1120,54 @@ function renderList(){
  document.querySelector(".subbtns").style.display=anySample?"":"none";
  renderVoteBox();
  renderMap();
+}
+function bindDragHandle(handle,card){
+ handle.addEventListener("pointerdown",function(e){
+  e.preventDefault();e.stopPropagation();
+  var list=document.getElementById("list");
+  var startY=e.clientY;
+  card.classList.add("dragging");
+  try{handle.setPointerCapture(e.pointerId)}catch(err){}
+  function move(ev){
+   var dy=ev.clientY-startY;
+   card.style.transform="translateY("+dy+"px)";
+   var rect=card.getBoundingClientRect();
+   var mid=rect.top+rect.height/2;
+   var siblings=Array.prototype.slice.call(list.querySelectorAll(".card"));
+   for(var i=0;i<siblings.length;i++){
+    var sib=siblings[i];
+    if(sib===card)continue;
+    var r=sib.getBoundingClientRect();
+    if(mid<r.top+r.height/2&&card.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING){
+     list.insertBefore(card,sib);startY=ev.clientY;card.style.transform="";break;
+    }
+    if(mid>r.top+r.height/2&&card.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_PRECEDING){
+     list.insertBefore(card,sib.nextSibling);startY=ev.clientY;card.style.transform="";break;
+    }
+   }
+  }
+  function up(){
+   handle.removeEventListener("pointermove",move);
+   handle.removeEventListener("pointerup",up);
+   handle.removeEventListener("pointercancel",up);
+   card.classList.remove("dragging");
+   card.style.transform="";
+   var ids=Array.prototype.slice.call(list.querySelectorAll(".card")).map(function(c){
+    return c.id.replace("card-","")});
+   var byId={};state.items.forEach(function(i){byId[i.id]=i});
+   var next=ids.map(function(id){return byId[id]}).filter(Boolean);
+   state.items.forEach(function(i){if(ids.indexOf(i.id)<0)next.push(i)});
+   var changed=next.some(function(i,idx){return state.items[idx]!==i});
+   if(changed){
+    state.items=next;
+    sortMode="order";sortTouched=true;
+    afterCandidateChange();
+   }
+  }
+  handle.addEventListener("pointermove",move);
+  handle.addEventListener("pointerup",up);
+  handle.addEventListener("pointercancel",up);
+ });
 }
 function select(id,fromPin){
  selId=id;
