@@ -523,7 +523,7 @@
         bulkSlot: "all",
         note: "",
         hasSubmitted: false,
-        friendTab: "input",
+        friendTab: "schedule",
         selectedHeat: null,
         submitting: false,
         refreshingResponses: false,
@@ -538,7 +538,7 @@
         busy: false,
         account: null,
         hideDesc: true,
-        accordion: { create: false, events: false, myvote: false, guest: false, settings: false }
+        accordion: { create: false, events: false, myvote: false, guest: false, settings: false, friendInput: true, friendAll: false }
       };
 
       /* ---------- utilities ---------- */
@@ -2067,7 +2067,9 @@
             state.bulkSlot = "all";
             state.note = "";
             state.hasSubmitted = false;
-            state.friendTab = startTab === "place" ? "place" : "input";
+            state.friendTab = startTab === "place" ? "place" : "schedule";
+            state.accordion.friendInput = true;
+            state.accordion.friendAll = false;
             state.selectedHeat = null;
             if (results[0]) {
               try {
@@ -2188,16 +2190,14 @@
       function tabsHTML(active, responseCount, includeInput, ev) {
         var html = '<div class="tabs" role="tablist" aria-label="화면 구분">';
         if (includeInput) {
-          html += '<button type="button" role="tab" data-action="friend-tab" data-tab="input" aria-selected="' +
-            (active === "input") + '">내 입력</button>';
-        }
-        html += '<button type="button" role="tab"' + (includeInput ? ' data-action="friend-tab" data-tab="all"' : "") +
-          ' aria-selected="' + (active === "all") + '">모두의 응답<span class="tab-count">' +
-          (expectedCountOf(ev) === null ? responseCount + "명" : responseCount + "/" + expectedCountOf(ev) + "명") +
-          "</span></button>";
-        if (includeInput) {
-          html += '<button type="button" role="tab" data-action="friend-tab" data-tab="place" aria-selected="' +
+          html += '<button type="button" role="tab" data-action="friend-tab" data-tab="schedule" aria-selected="' +
+            (active !== "place") + '">일정</button>' +
+            '<button type="button" role="tab" data-action="friend-tab" data-tab="place" aria-selected="' +
             (active === "place") + '">장소</button>';
+        } else {
+          html += '<button type="button" role="tab" aria-selected="true">모두의 응답<span class="tab-count">' +
+            (expectedCountOf(ev) === null ? responseCount + "명" : responseCount + "/" + expectedCountOf(ev) + "명") +
+            "</span></button>";
         }
         html += "</div>";
         return html;
@@ -2207,7 +2207,7 @@
         var ev = state.currentEvent;
         var cands = candidatesOf(ev);
         var count = unavailableList().length;
-        var tab = state.friendTab === "all" || state.friendTab === "place" ? state.friendTab : "input";
+        var tab = state.friendTab === "place" ? "place" : "schedule";
         var html =
           appOpenBannerHTML() +
           hostButtonHTML() +
@@ -2228,20 +2228,8 @@
           app.innerHTML = html;
           return;
         }
-        if (tab === "all") {
-          html += progressHTML(ev, state.responses.length, false) +
-            '<p class="sub desc-note" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
-            (state.refreshingResponses ? '<p class="small" role="status" style="margin:-4px 0 12px">최신 응답을 불러오는 중이에요…</p>' : "") +
-            '<div class="stack" id="friend-results">' +
-            resultsHTML(ev, state.responses, state.friend.name) +
-            respondentsHTML(state.responses, false, ev) +
-            '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
-            '<button class="btn" data-action="friend-tab" data-tab="input">내 입력으로 돌아가기</button>' +
-            "</div>";
-          app.innerHTML = html;
-          return;
-        }
-        html += '<div class="card cal-card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
+        var headHtml = html;
+        html = '<div class="card cal-card"><div class="top-row"><h2>안 되는 시간만 골라주세요</h2>' +
           '<span class="badge" id="unavailable-count">' + (count === 0 ? "전부 돼요" : "안 돼요 " + count + "개") + "</span></div>" +
           '<p class="sub desc-note">기본은 전부 가능해요. ' + (ev.mode === "weekday" ? "칸에서" : "달력 칸에서") +
           " 안 되는 " + slotPhrase(ev) + "만 눌러 빨갛게 바꿔주세요. 다시 누르면 초록(가능)으로 돌아와요.</p>" +
@@ -2298,12 +2286,25 @@
         }
         html += '<label class="field" style="margin:18px 0 0"><span>비고 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
           '<textarea id="friend-note" maxlength="200" placeholder="예: 이날은 서울은 안 되고 안양만 돼요">' + esc(state.note) + "</textarea></label>" +
-          '<p class="small desc-note" style="margin-top:6px">적어두면 모두의 응답 탭에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
+          '<p class="small desc-note" style="margin-top:6px">적어두면 아래 모두의 응답에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
           "</div>" +
           '<p class="small" style="margin:12px 2px 0;text-align:center">제출하면 이름·전화번호 뒷자리·응답이 약속 참여자에게 보이는 것과 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봐요</p>' +
           '<div class="sticky-bar"><button class="btn" data-action="submit-response">' +
           (state.hasSubmitted ? "수정해서 다시 제출하기" : "제출하기") + "</button></div>";
-        app.innerHTML = html;
+        var allBody = progressHTML(ev, state.responses.length, false) +
+          '<p class="sub desc-note" style="margin-bottom:12px">같은 링크를 받은 친구들이 어떻게 입력했는지 볼 수 있어요. 색이 진한 초록일수록 가능한 사람이 많아요.</p>' +
+          (state.refreshingResponses ? '<p class="small" role="status" style="margin:-4px 0 12px">최신 응답을 불러오는 중이에요…</p>' : "") +
+          '<div class="stack" id="friend-results">' +
+          resultsHTML(ev, state.responses, state.friend.name) +
+          respondentsHTML(state.responses, false, ev) +
+          '<button class="btn secondary" data-action="refresh-friend">응답 새로고침</button>' +
+          "</div>";
+        var allTitle = '모두의 응답 <span class="tab-count">' +
+          (expectedCountOf(ev) === null ? state.responses.length + "명" : state.responses.length + "/" + expectedCountOf(ev) + "명") +
+          "</span>";
+        app.innerHTML = headHtml +
+          accordionHTML("friendInput", "내 입력", html) +
+          accordionHTML("friendAll", allTitle, allBody);
         updateBulkUI();
       }
       // 방금 제출한 내 응답을 목록에 즉시 반영한다.
@@ -2329,7 +2330,7 @@
         return out;
       }
       function updateTabCount() {
-        var el = app.querySelector(".tabs .tab-count");
+        var el = app.querySelector(".tab-count");
         if (el) {
           var expected = expectedCountOf(state.currentEvent);
           el.textContent = expected === null ? state.responses.length + "명" : state.responses.length + "/" + expected + "명";
@@ -2341,19 +2342,21 @@
         opts = opts || {};
         var seq = ++state.responsesSeq;
         state.refreshingResponses = true;
-        if (state.view === "friend" && state.friendTab === "all") renderFriend(opts.notice);
+        var noteEl3 = document.getElementById("friend-note");
+        if (noteEl3) state.note = noteEl3.value;
+        if (state.view === "friend" && state.friendTab === "schedule") renderFriend(opts.notice);
         return loadResponses(state.currentEvent.id, state.currentEvent).then(function (responses) {
           if (seq !== state.responsesSeq) return;
           state.refreshingResponses = false;
           state.responses = opts.own ? upsertOwnResponse(responses, opts.own) : responses;
           if (state.view !== "friend") return;
-          if (state.friendTab === "all") renderFriend(opts.notice);
+          if (state.friendTab === "schedule") renderFriend(opts.notice);
           else updateTabCount();
           if (opts.toastOnSuccess) toast("최신 응답으로 새로고침했어요");
         }).catch(function () {
           if (seq !== state.responsesSeq) return;
           state.refreshingResponses = false;
-          if (state.view === "friend" && state.friendTab === "all") renderFriend(opts.notice);
+          if (state.view === "friend" && state.friendTab === "schedule") renderFriend(opts.notice);
           toast("최신 응답을 불러오지 못했어요. 보이는 건 이전 응답이에요");
         });
       }
@@ -2386,13 +2389,17 @@
           state.hasSubmitted = true;
           // 1) 내 응답을 즉시 반영해 모두의 응답 탭을 바로 보여주고
           state.responses = upsertOwnResponse(state.responses, own);
-          state.friendTab = "all";
+          state.friendTab = "schedule";
+          state.accordion.friendInput = false;
+          state.accordion.friendAll = true;
           state.selectedHeat = null;
-          window.scrollTo(0, 0);
           // 2) 이어서 전체 응답을 다시 불러와 다른 친구 응답까지 최신으로 맞춘다
           return refreshFriendResponses({
             notice: "제출됐어요. 모두의 응답에 바로 반영됐어요.",
             own: own
+          }).then(function () {
+            var head = app.querySelector('[data-acc="friendAll"]');
+            if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
           });
         }).catch(function () {
           state.submitting = false;
@@ -2608,7 +2615,7 @@
           state.bulkWeekdays = [];
           state.bulkSlot = "all";
           state.note = "";
-          state.friendTab = "input";
+          state.friendTab = "schedule";
           state.selectedHeat = null;
           state.responsesSeq++;
           state.refreshingResponses = false;
@@ -2618,9 +2625,9 @@
           var noteEl2 = document.getElementById("friend-note");
           if (noteEl2) state.note = noteEl2.value;
           var requestedTab = el.getAttribute("data-tab");
-          state.friendTab = requestedTab === "all" || requestedTab === "place" ? requestedTab : "input";
+          state.friendTab = requestedTab === "place" ? "place" : "schedule";
           window.scrollTo(0, 0);
-          if (state.friendTab === "all") {
+          if (state.friendTab === "schedule") {
             // 탭에 들어올 때마다 최신 응답을 다시 불러온다 (그 사이 다른 친구가 제출했을 수 있음)
             refreshFriendResponses({});
           } else {
