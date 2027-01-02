@@ -2683,7 +2683,7 @@
               localStorage.setItem(friendSessionKey(ev.id), JSON.stringify(state.friend));
               sessionStorage.setItem(friendSessionKey(ev.id), JSON.stringify(state.friend));
             } catch (e) {}
-            enterFriend(featuresOf(ev).place ? "place" : "schedule");
+            enterFriend(featuresOf(ev).schedule ? "schedule" : "place");
           };
           if (state.account && state.account.phone4) goVote();
           else phoneModal(false).then(function (saved4) { if (saved4) goVote(); });
