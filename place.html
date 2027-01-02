@@ -513,8 +513,7 @@ map.addEventListener("dblclick",function(e){
    placevote:<약속id>:<투표자id> 키로 기존 KVdb 공유 저장소에 저장해
    참여자끼리 합산된다. 같은 후보에 여러 표 몰아주기(중복 투표) 가능.
    약속 밖(__default__)이거나 오프라인이면 로컬에만 저장된다. */
-var KV_BUCKET="F1HaqhQt3W2g6EeS5PwRDJ";
-var KV_BASE="https://kvdb.io/"+KV_BUCKET,KV_TTL=31536000;
+var KV_BASE="https://meetup-api.namick0714.workers.dev",KV_TTL=31536000;
 var VOTE_KEY="meetupPlaceVoteV1",DEFAULT_VPP=3;
 var voteStore=null;
 try{voteStore=JSON.parse(localStorage.getItem(VOTE_KEY))}catch(e){}
@@ -1028,7 +1027,7 @@ function renderList(){
   if(it.rating)detail+='<div class="lab">평점·후기</div><div class="val">'+esc(it.rating)+"</div>";
   if(it.area)detail+='<div class="lab">주소·지역</div><div class="val">'+esc(it.area)+"</div>";
   if(it.lat==null)detail+='<div class="lab">지도</div><div class="val">위치 미지정</div>';
-  if(it.link)detail+='<div class="lab">원본 링크</div><div class="val"><a href="'+esc(it.link)+'" target="_blank" rel="noopener">지도 앱에서 열기</a></div>';
+  if(it.link&&/^https?:\/\//i.test(it.link))detail+='<div class="lab">원본 링크</div><div class="val"><a href="'+esc(it.link)+'" target="_blank" rel="noopener">지도 앱에서 열기</a></div>';
   var mine=effCount(alloc[it.id]||0);
   card.innerHTML=
    '<button class="row" type="button"><span class="rank">'+rankById[it.id]+'</span>'+
