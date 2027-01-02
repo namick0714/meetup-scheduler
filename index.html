@@ -28,6 +28,12 @@
         --radius: 20px;
       }
       html { -webkit-text-size-adjust: 100%; }
+      html, body { overflow-x: hidden; max-width: 100%; }
+      img, iframe, textarea, input, select { max-width: 100%; }
+      h1, h2, h3, p, .who, .badge { overflow-wrap: anywhere; }
+      .segmented button, .tabs button, .chip { min-width: 0; }
+      .best-table { overflow: hidden; }
+      .respondent-row { flex-wrap: wrap; }
       body {
         margin: 0;
         background: var(--bg);
