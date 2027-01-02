@@ -826,6 +826,7 @@
                 }
               }
               return migrate.then(function () {
+                if (pw.length < 6) { var e = new Error("pw-short"); e.code = "pw-short"; throw e; }
                 return kvSet("space:" + combo, JSON.stringify({ name: name, createdAt: Date.now() })).then(finish);
               });
             });
@@ -1470,7 +1471,7 @@
           '<form id="pwchange-form">' +
           '<div id="pwchange-msg"></div>' +
           '<label class="field"><span>지금 비밀번호</span><input type="password" id="pw-current" autocomplete="current-password"></label>' +
-          '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="4자 이상"></label>' +
+          '<label class="field"><span>새 비밀번호</span><input type="password" id="pw-new" autocomplete="new-password" placeholder="6자 이상, 영문·특수문자 가능"></label>' +
           '<label class="field"><span>새 비밀번호 확인</span><input type="password" id="pw-new2" autocomplete="new-password"></label>' +
           '<div class="btn-row"><button class="btn secondary" type="button" id="pw-cancel">취소</button>' +
           '<button class="btn" type="submit">비밀번호 바꾸기</button></div>' +
@@ -1487,7 +1488,7 @@
           var current = document.getElementById("pw-current").value;
           var next = document.getElementById("pw-new").value;
           var next2 = document.getElementById("pw-new2").value;
-          if (next.length < 4) return fail("새 비밀번호는 4자 이상으로 정해주세요.");
+          if (next.length < 6) return fail("새 비밀번호는 6자 이상으로 정해주세요.");
           if (next !== next2) return fail("새 비밀번호 확인이 서로 달라요.");
           setBusy(true);
           comboIdOf(state.account.name, current).then(function (curCombo) {
@@ -1546,7 +1547,7 @@
           '<label class="field"><span>이름</span>' +
           '<input type="text" id="auth-name" maxlength="20" autocomplete="username" placeholder="사용할 이름"></label>' +
           '<label class="field"><span>비밀번호</span>' +
-          '<input type="password" id="auth-pw" autocomplete="current-password" placeholder="4자 이상"></label>' +
+          '<input type="password" id="auth-pw" autocomplete="current-password" placeholder="6자 이상, 영문·특수문자 가능"></label>' +
           '<button class="btn" type="submit">들어가기</button>' +
           '<p class="small" style="margin:12px 2px 0;text-align:center">들어가면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봐요</p></form>' +
           guestHistoryHTML() +
@@ -1557,9 +1558,12 @@
           var pw = document.getElementById("auth-pw").value;
           if (name.length < 2) return renderAuth("이름은 2자 이상으로 입력해주세요.");
           if (/[:\\/]/.test(name)) return renderAuth("이름에 콜론(:)이나 슬래시(/)는 쓸 수 없어요.");
-          if (pw.length < 4) return renderAuth("비밀번호는 4자 이상으로 정해주세요.");
+          if (!pw) return renderAuth("비밀번호를 입력해주세요.");
           setBusy(true);
-          enterSpace(name, pw).catch(function () { renderAuth("연결에 실패했어요. 잠시 후 다시 시도해주세요."); });
+          enterSpace(name, pw).catch(function (err) {
+            if (err && err.code === "pw-short") return renderAuth("처음 만드는 공간은 비밀번호를 6자 이상으로 정해주세요. 영문·특수문자도 쓸 수 있어요.");
+            renderAuth("연결에 실패했어요. 잠시 후 다시 시도해주세요.");
+          });
         });
       }
       function setBusy(b) {
