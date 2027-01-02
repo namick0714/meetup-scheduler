@@ -190,7 +190,6 @@ body.embedded .mapwrap{height:340px;min-height:300px}
   <div class="subbtns host-only">
     <button id="clearsample" type="button">예시 지우기</button>
   </div>
-  <button class="sharebtn" id="shareresult" type="button">결과 공유</button>
 </div>
 
 <div class="voterpop" id="voterpop">
@@ -1106,7 +1105,6 @@ function renderList(){
   });
   list.appendChild(card);
  });
- document.getElementById("shareresult").style.display=(isRealEvent()&&myRole==="host")?"":"none";
  var anySample=state.items.some(function(i){return i.sample});
  document.getElementById("clearsample").style.display=anySample?"":"none";
  document.querySelector(".subbtns").style.display=anySample?"":"none";
@@ -1672,9 +1670,9 @@ function drawShareImage(title,sub,sched,places){
  return cv;
 }
 function shareResultImage(){
- var btn=document.getElementById("shareresult");
+ var btn=null;
  if(btn.disabled||!isRealEvent()||myRole!=="host")return;
- btn.disabled=true;btn.textContent="만드는 중";
+ if(btn){btn.disabled=true;btn.textContent="만드는 중";}
  var keyAtStart=currentKey;
  pullSync().then(function(){
   if(currentKey!==keyAtStart)throw new Error("changed");
@@ -1718,13 +1716,13 @@ function shareResultImage(){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
  }).then(function(){
-  btn.disabled=false;btn.textContent="결과 공유";
+  if(btn){btn.disabled=false;btn.textContent="결과 공유";}
  }).catch(function(){
   btn.disabled=false;btn.textContent="불러오지 못했어 다시 눌러줘";
-  setTimeout(function(){btn.textContent="결과 공유"},2600);
+  
  });
 }
-document.getElementById("shareresult").onclick=shareResultImage;
+
 
 renderList();focusDefault();needsFocus=false;
 window.addEventListener("resize",renderMap);
