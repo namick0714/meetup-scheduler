@@ -179,6 +179,7 @@ body.embedded .mapwrap{height:340px;min-height:300px}
     <div class="voterow"><span id="vppinfo"></span>
       <button id="votercheck" type="button">투표 인원 확인</button></div>
   </div>
+  <div id="placedisabled" style="display:none" class="empty"></div>
   <div id="list"></div>
   <div class="linkbox host-only">
     <textarea id="linkinput" rows="1" placeholder="지도 어플 공유 URL 붙여넣기"></textarea>
@@ -306,6 +307,7 @@ window.setEventContext=function(id,name,role,voterId,voterName){
  if(needsFocus&&typeof map!=="undefined"&&map&&map.clientWidth>0
     &&typeof focusDefault==="function"){focusDefault();needsFocus=false}
  pullSync();
+ if(typeof checkPlaceFeature==="function")checkPlaceFeature();
 };
 function applyHideDesc(){
  var v="";
@@ -673,6 +675,38 @@ document.getElementById("voterpopclose").onclick=function(){
  document.getElementById("voterpop").classList.remove("open")};
 document.getElementById("voterpop").addEventListener("click",function(e){
  if(e.target===this)this.classList.remove("open")});
+
+var placeFeatureOff=false;
+function checkPlaceFeature(){
+ if(!isRealEvent())return;
+ fetch(KV_BASE+"/event:"+encodeURIComponent(currentKey),{cache:"no-store"})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(ev){
+   var off=!!(ev&&ev.features&&ev.features.place===false);
+   placeFeatureOff=off;
+   var box=document.getElementById("placedisabled");
+   if(!box)return;
+   if(off){
+    box.style.display="";
+    box.innerHTML="<strong>장소 정하기는 꺼져 있어요</strong>"+
+     (myRole==="host"
+       ? '<br><span style="font-size:13px">활성화하면 후보를 넣고 투표를 받을 수 있어요</span>'+
+         '<br><button id="enableplace" type="button" class="addbtn" style="margin-top:14px">장소 정하기 활성화</button>'
+       : '<br><span style="font-size:13px">호스트가 활성화하면 열려요</span>');
+    var btn=document.getElementById("enableplace");
+    if(btn)btn.onclick=function(){
+     btn.disabled=true;btn.textContent="활성화 중…";
+     ev.features=ev.features||{};ev.features.place=true;ev.updatedAt=Date.now();
+     fetch(KV_BASE+"/event:"+encodeURIComponent(currentKey),
+       {method:"POST",body:JSON.stringify(ev)})
+      .then(function(r){if(!r.ok)throw new Error(r.status);
+       placeFeatureOff=false;box.style.display="none";renderList();})
+      .catch(function(){btn.disabled=false;btn.textContent="활성화에 실패했어 다시 눌러줘";});
+    };
+   }else box.style.display="none";
+   renderList();
+  }).catch(function(){});
+}
 function renderVoteBox(){
  var vs=voteState(),vt=voteTotals(),win=winnersOf(vt.totals);
  var used=myUsed(),remain=Math.max(0,vs.votesPerPerson-used);
@@ -1002,6 +1036,11 @@ document.getElementById("votercheck").onclick=openVoterPopup;
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
  return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function renderList(){
+ var dis=placeFeatureOff;
+ document.getElementById("votebox").style.display=dis?"none":"";
+ document.querySelectorAll(".host-only").forEach(function(el){
+  el.style.display=dis?"none":"";});
+ if(dis){document.getElementById("list").innerHTML="";return;}
  document.getElementById("setdesc").textContent=
   (currentEventName?currentEventName+" · ":"")+"후보 "+state.items.length+"곳";
  var vs=voteState(),vt=voteTotals(),win=winnersOf(vt.totals);
