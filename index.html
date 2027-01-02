@@ -1558,12 +1558,9 @@
           var pw = document.getElementById("auth-pw").value;
           if (name.length < 2) return renderAuth("이름은 2자 이상으로 입력해주세요.");
           if (/[:\\/]/.test(name)) return renderAuth("이름에 콜론(:)이나 슬래시(/)는 쓸 수 없어요.");
-          if (!pw) return renderAuth("비밀번호를 입력해주세요.");
+          if (pw.length < 6) return renderAuth("비밀번호는 6자 이상으로 정해주세요. 영문·특수문자도 쓸 수 있어요.");
           setBusy(true);
-          enterSpace(name, pw).catch(function (err) {
-            if (err && err.code === "pw-short") return renderAuth("처음 만드는 공간은 비밀번호를 6자 이상으로 정해주세요. 영문·특수문자도 쓸 수 있어요.");
-            renderAuth("연결에 실패했어요. 잠시 후 다시 시도해주세요.");
-          });
+          enterSpace(name, pw).catch(function () { renderAuth("연결에 실패했어요. 잠시 후 다시 시도해주세요."); });
         });
       }
       function setBusy(b) {
