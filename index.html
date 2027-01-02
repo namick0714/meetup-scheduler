@@ -1328,7 +1328,8 @@
           '<input type="text" id="auth-name" maxlength="20" autocomplete="username" placeholder="사용할 이름"></label>' +
           '<label class="field"><span>비밀번호</span>' +
           '<input type="password" id="auth-pw" autocomplete="current-password" placeholder="4자 이상"></label>' +
-          '<button class="btn" type="submit">들어가기</button></form>' +
+          '<button class="btn" type="submit">들어가기</button>' +
+          '<p class="small" style="margin:12px 2px 0;text-align:center">들어가면 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봐요</p></form>' +
           guestHistoryHTML() +
           '<p class="security-note desc-note">가입 절차는 없어요. 이름+비밀번호 조합 자체가 내 공간이에요. 같은 이름이라도 비밀번호가 다르면 다른 공간이니, 비밀번호를 잊으면 그 공간으로 다시 들어갈 수 없어요. 이름과 응답 내용은 약속 참여자 확인용으로만 저장돼요. 민감한 정보는 입력하지 마세요.</p>';
         document.getElementById("auth-form").addEventListener("submit", function (e) {
@@ -2107,6 +2108,7 @@
           '<textarea id="friend-note" maxlength="200" placeholder="예: 이날은 서울은 안 되고 안양만 돼요">' + esc(state.note) + "</textarea></label>" +
           '<p class="small desc-note" style="margin-top:6px">적어두면 모두의 응답 탭에서 같은 약속 친구들과 관리자가 함께 볼 수 있어요. 최대 200자까지 쓸 수 있어요.</p>' +
           "</div>" +
+          '<p class="small" style="margin:12px 2px 0;text-align:center">제출하면 이름·전화번호 뒷자리·응답이 약속 참여자에게 보이는 것과 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 동의한 것으로 봐요</p>' +
           '<div class="sticky-bar"><button class="btn" data-action="submit-response">' +
           (state.hasSubmitted ? "수정해서 다시 제출하기" : "제출하기") + "</button></div>";
         app.innerHTML = html;
