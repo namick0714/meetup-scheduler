@@ -530,6 +530,7 @@
         responsesSeq: 0,
         createMode: "date",
         createFeatures: { schedule: true, place: true },
+        createDraft: { name: "", description: "", expected: "" },
         createWeekdays: [6, 0],
         createSlots: "both",
         editDraft: null,
@@ -1618,11 +1619,11 @@
           '<p class="sub desc-note" style="margin-bottom:16px">이름과 후보 날짜, 시간대를 정하면 공유 링크가 만들어져요.</p>' +
           '<div id="create-error"></div>' +
           '<label class="field"><span>약속 이름</span>' +
-          '<input type="text" id="create-name" maxlength="40" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
+          '<input type="text" id="create-name" maxlength="40" value="' + esc(state.createDraft.name) + '" placeholder="예: 동아리 뒤풀이, 생일 모임"></label>' +
           '<label class="field"><span>참고 사항 / 설명 <span style="color:var(--faint);font-weight:500">(선택)</span></span>' +
-          '<textarea id="create-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요."></textarea></label>' +
+          '<textarea id="create-description" maxlength="500" placeholder="예: 장소는 안양 쪽으로 생각 중이에요.&#10;늦게 와도 괜찮으니 가능한 시간만 알려주세요.">' + esc(state.createDraft.description) + "</textarea></label>" +
           '<p class="small desc-note" style="margin:-6px 0 16px">적어두면 친구들 입력 화면 위쪽, 약속 이름 아래에 그대로 표시돼요. 최대 500자까지 쓸 수 있어요.</p>' +
-          expectedCountFieldHTML("create-expected-count", "") +
+          expectedCountFieldHTML("create-expected-count", state.createDraft.expected) +
           (feat.schedule ?
           '<div class="segmented" role="group" aria-label="후보 방식">' +
           '<button type="button" data-action="create-mode" data-mode="date" aria-pressed="' + (mode === "date") + '">날짜 범위</button>' +
@@ -1769,6 +1770,7 @@
             kvSet("event:" + id, JSON.stringify(ev)).then(function () {
               state.createSlots = "both";
               state.createFeatures = { schedule: true, place: true };
+              state.createDraft = { name: "", description: "", expected: "" };
               state.accordion.create = false;
               state.accordion.events = true;
               toast("약속이 만들어졌어요. 링크를 복사해 공유하세요");
@@ -2493,6 +2495,12 @@
           renderAuth();
         }
         else if (action === "create-feature") {
+          var cn = document.getElementById("create-name");
+          var cd = document.getElementById("create-description");
+          var ce = document.getElementById("create-expected-count");
+          if (cn) state.createDraft.name = cn.value;
+          if (cd) state.createDraft.description = cd.value;
+          if (ce) state.createDraft.expected = ce.value;
           var cf = el.getAttribute("data-f");
           state.createFeatures[cf] = !state.createFeatures[cf];
           renderAdmin();
