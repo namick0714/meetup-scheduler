@@ -98,6 +98,9 @@ button{font-family:inherit;cursor:pointer}
 .sortseg button{border:0;background:none;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--sub)}
 .sortseg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(25,31,40,.12)}
 #clearvotes{border:0;background:none;color:#e03131;font-size:12.5px;font-weight:700;padding:4px}
+#votercheck{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:800;color:var(--blue)}
+#votercheck:disabled{opacity:.38;color:#8b95a1}
+#vppinfo b{color:var(--blue);font-weight:800}
 .card.winner{border-color:var(--blue);box-shadow:0 4px 18px rgba(49,130,246,.16)}
 .winnertag{display:inline-block;background:var(--blue);color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .winnertag.tie{background:#191f28}
@@ -111,6 +114,7 @@ button{font-family:inherit;cursor:pointer}
 .votectl button:disabled{opacity:.38}
 .hint{font-size:12.5px;color:var(--sub);line-height:1.6;margin:2px 0 10px}
 body.hide-desc .desc-note{display:none!important}
+body.embedded{overflow:hidden}
 body,h1,h2,p,.setdesc,.hint,.empty,.winnerbanner,.detail .val,.rowsub{word-break:keep-all;overflow-wrap:break-word}
 button,.badge,.sampletag,.winnertag{white-space:nowrap}
 .voterow>span{min-width:0}
@@ -164,15 +168,16 @@ body.embedded .mapwrap{height:340px;min-height:300px}
     <div class="winnerbanner" id="winnerbanner"></div>
     <div class="voterow"><span id="myvoteinfo"></span>
       <button id="clearvotes" type="button" style="display:none">내 표 모두 회수</button></div>
-    <div class="voterow" id="hostrow" style="display:none"><span>호스트 설정 · 1인당 표 수</span>
+    <div class="voterow" id="hostrow" style="display:none"><span>인당 표 수</span>
       <div class="stepper"><button id="vppminus" type="button" aria-label="표 수 줄이기">−</button>
       <strong id="vppval">3표</strong>
       <button id="vppplus" type="button" aria-label="표 수 늘리기">+</button></div></div>
-    <div class="voterow" id="hostrow2" style="display:none"><span>호스트 설정 · 같은 후보 몰아주기</span>
-      <label class="switch"><input type="checkbox" id="stacktoggle" aria-label="같은 후보 몰아주기 허용"><span class="track" aria-hidden="true"></span></label></div>
+    <div class="voterow" id="hostrow2" style="display:none"><span>같은 후보 몰아주기</span>
+      <div class="sortseg" role="group" aria-label="같은 후보 몰아주기">
+      <button id="stackon" type="button">가능</button>
+      <button id="stackoff" type="button">불가능</button></div></div>
     <div class="voterow"><span id="vppinfo"></span>
-      <div class="sortseg"><button id="sortvotes" type="button">득표순</button>
-      <button id="sortorder" type="button">후보순</button></div></div>
+      <button id="votercheck" type="button">투표 인원 확인</button></div>
   </div>
   <div id="list"></div>
   <div class="linkbox host-only">
@@ -509,7 +514,7 @@ map.addEventListener("dblclick",function(e){
 });
 
 /* ---- 장소 투표 ----
-   후보·1인당 표 수는 placecfg:<약속id>, 투표는 참여자별
+   후보·인당 표 수는 placecfg:<약속id>, 투표는 참여자별
    placevote:<약속id>:<투표자id> 키로 기존 KVdb 공유 저장소에 저장해
    참여자끼리 합산된다. 같은 후보에 여러 표 몰아주기(중복 투표) 가능.
    약속 밖(__default__)이거나 오프라인이면 로컬에만 저장된다. */
@@ -679,19 +684,18 @@ function renderVoteBox(){
  document.getElementById("clearvotes").style.display=(used>0&&myRole!=="host")?"":"none";
  document.getElementById("hostrow").style.display=myRole==="host"?"":"none";
  document.getElementById("hostrow2").style.display=myRole==="host"?"":"none";
- document.getElementById("stacktoggle").checked=!!vs.allowStack;
+ document.getElementById("stackon").className=vs.allowStack?"on":"";
+ document.getElementById("stackoff").className=vs.allowStack?"":"on";
  document.getElementById("vppval").textContent=vs.votesPerPerson+"표";
  document.getElementById("vppminus").disabled=vs.votesPerPerson<=1;
  document.getElementById("vppplus").disabled=vs.votesPerPerson>=10;
+ var totalCast=0;
+ Object.keys(vt.totals).forEach(function(k){totalCast+=vt.totals[k]});
  document.getElementById("vppinfo").innerHTML=
-  "1인당 "+vs.votesPerPerson+"표 · "+(vs.allowStack?"같은 후보에 몰아주기 가능":"후보당 1표씩만 가능")+
-  (vt.voters?' · <button id="votercount" type="button">'+vt.voters+"명 투표</button>":"")+
+  "인당 <b>"+vs.votesPerPerson+"표</b> · <b>"+vt.voters+"명</b> 투표 · 총 <b>"+totalCast+"표</b> 행사"+
   (vt.over?" · 표 수 설정이 바뀌어 초과 투표가 있어":"");
- var vc=document.getElementById("votercount");
- if(vc)vc.onclick=openVoterPopup;
+ document.getElementById("votercheck").disabled=!vt.voters;
  if(document.getElementById("voterpop").classList.contains("open"))renderVoterPopup();
- document.getElementById("sortvotes").className=sortMode==="votes"?"on":"";
- document.getElementById("sortorder").className=sortMode==="order"?"on":"";
  var banner=document.getElementById("winnerbanner");
  if(win.list.length===1){
   banner.className="winnerbanner";banner.style.display="block";
@@ -990,9 +994,9 @@ document.getElementById("vppminus").onclick=function(){
  setVotesPerPerson(voteState().votesPerPerson-1)};
 document.getElementById("vppplus").onclick=function(){
  setVotesPerPerson(voteState().votesPerPerson+1)};
-document.getElementById("stacktoggle").onchange=function(){setAllowStack(this.checked)};
-document.getElementById("sortvotes").onclick=function(){sortMode="votes";sortTouched=true;renderList()};
-document.getElementById("sortorder").onclick=function(){sortMode="order";sortTouched=true;renderList()};
+document.getElementById("stackon").onclick=function(){setAllowStack(true)};
+document.getElementById("stackoff").onclick=function(){setAllowStack(false)};
+document.getElementById("votercheck").onclick=openVoterPopup;
 
 /* ---- 리스트 ---- */
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
@@ -1692,15 +1696,18 @@ window.addEventListener("resize",renderMap);
  if(!q||!q.get("event"))return;
  if(q.get("embed")==="1"){
   document.body.classList.add("embedded");
+  var lastH=0;
   var reportHeight=function(){
+   var h=document.documentElement.scrollHeight;
+   if(Math.abs(h-lastH)<=2)return;
+   lastH=h;
    try{parent.postMessage({type:"meetup-place-height",
-    height:document.documentElement.scrollHeight},window.location.origin)}catch(e){}
+    height:h},window.location.origin)}catch(e){}
   };
   window.addEventListener("resize",reportHeight);
   if(window.MutationObserver)
    new MutationObserver(reportHeight).observe(document.body,
     {childList:true,subtree:true,attributes:true});
-  setInterval(reportHeight,1000);
   setTimeout(reportHeight,50);
  }
  window.setEventContext(q.get("event"),q.get("name")||"",

@@ -218,7 +218,7 @@
       }
       .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,.1); }
       .tabs button .tab-count { color: var(--blue); font-size: 13.5px; margin-left: 2px; }
-      .place-frame { width: 100%; border: 0; display: block; min-height: 620px; background: transparent; }
+      .place-frame { width: 100%; border: 0; display: block; min-height: 620px; background: transparent; touch-action: pan-y; }
       /* calendar */
       .cal-card { padding: 18px 14px; }
       .cal-month + .cal-month { margin-top: 26px; }
@@ -372,7 +372,7 @@
       }
       .respondent-row:first-of-type { border-top: 0; }
       .sticky-bar {
-        position: sticky; bottom: 0; margin: 20px -20px -48px; padding: 14px 20px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        position: sticky; bottom: 0; margin: 20px -20px 0; padding: 14px 20px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
         background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
         border-top: 1px solid var(--line);
       }
@@ -2225,7 +2225,7 @@
             "&name=" + encodeURIComponent(ev.name) + "&role=friend" +
             "&voterId=" + encodeURIComponent(voterId) +
             "&voterName=" + encodeURIComponent(state.friend.name);
-          html += '<iframe class="place-frame" id="place-frame" title="장소" allow="web-share" src="' + esc(placeSrc) + '"></iframe>';
+          html += '<iframe class="place-frame" id="place-frame" title="장소" allow="web-share" scrolling="no" src="' + esc(placeSrc) + '"></iframe>';
           app.innerHTML = html;
           return;
         }
@@ -2304,7 +2304,7 @@
           (expectedCountOf(ev) === null ? state.responses.length + "명" : state.responses.length + "/" + expectedCountOf(ev) + "명") +
           "</span>";
         app.innerHTML = headHtml +
-          accordionHTML("friendInput", "내 입력", html) +
+          accordionHTML("friendInput", "내 일정 입력", html) +
           accordionHTML("friendAll", allTitle, allBody);
         updateBulkUI();
       }
@@ -2684,7 +2684,11 @@
         var d = e.data;
         if (!d || d.type !== "meetup-place-height") return;
         var frame = document.getElementById("place-frame");
-        if (frame && d.height > 300) frame.style.height = Math.ceil(d.height) + "px";
+        if (frame && d.height > 300) {
+          var nextH = Math.ceil(d.height);
+          var curH = parseInt(frame.style.height, 10) || 0;
+          if (Math.abs(nextH - curH) > 2) frame.style.height = nextH + "px";
+        }
       });
 
       /* ---------- boot ---------- */
@@ -2700,7 +2704,7 @@
           return true;
         }) : Promise.resolve(false);
         userCheck.then(function (ok) {
-          if (ok) { enterAdminGated(); return null; }
+          if (ok) { loadAdmin().then(function () { return maybePromptPhone(); }); return null; }
           renderAuth();
           return null;
         }).catch(function () {
