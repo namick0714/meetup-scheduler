@@ -797,7 +797,7 @@
               var phone4 = rec && /^\d{4}$/.test(rec.phone4 || "") ? rec.phone4 : "";
               state.account = { key: combo, name: name, phone4: phone4 };
               saveAccountLocal({ key: combo, name: name, phone4: phone4 });
-              return loadAdmin().then(function () { return maybePromptPhone(); });
+              return enterAdminGated();
             };
             if (raw) return finish();
             // 방금 전 가입 방식(user:이름)으로 만든 계정이면 그 약속을 이 공간으로 옮긴다.
@@ -1422,6 +1422,44 @@
           return phoneModal(false);
         }
         return Promise.resolve(null);
+      }
+      function phoneGateModal() {
+        return new Promise(function (resolve) {
+          var root = document.getElementById("modal-root");
+          root.innerHTML =
+            '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+            "<h2>전화번호 뒷자리 확인</h2>" +
+            '<p class="desc-note">2차 확인으로 전화번호 뒷자리 4개를 입력해주세요.</p>' +
+            '<form id="gate-form">' +
+            '<div class="error-box" id="gate-error" style="display:none"></div>' +
+            '<label class="field"><span>전화번호 뒷자리 4개</span>' +
+            '<input type="password" id="gate-last4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리"></label>' +
+            '<div class="btn-row"><button class="btn secondary" type="button" id="gate-cancel">취소</button>' +
+            '<button class="btn" type="submit">확인</button></div>' +
+            "</form></div></div>";
+          function close(val) { root.innerHTML = ""; resolve(val); }
+          document.getElementById("gate-cancel").addEventListener("click", function () { close(false); });
+          document.getElementById("gate-form").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var v = document.getElementById("gate-last4").value.trim();
+            if (v === state.account.phone4) return close(true);
+            var box = document.getElementById("gate-error");
+            box.textContent = "전화번호 뒷자리가 맞지 않아요.";
+            box.style.display = "";
+            document.getElementById("gate-last4").value = "";
+            document.getElementById("gate-last4").focus();
+          });
+          document.getElementById("gate-last4").focus();
+        });
+      }
+      function enterAdminGated() {
+        if (state.account && state.account.phone4) {
+          return phoneGateModal().then(function (ok) {
+            if (!ok) { renderAuth(); return null; }
+            return loadAdmin();
+          });
+        }
+        return loadAdmin().then(function () { return maybePromptPhone(); });
       }
       function pwModal() {
         var root = document.getElementById("modal-root");
@@ -2654,7 +2692,7 @@
           return true;
         }) : Promise.resolve(false);
         userCheck.then(function (ok) {
-          if (ok) { loadAdmin().then(function () { return maybePromptPhone(); }); return null; }
+          if (ok) { enterAdminGated(); return null; }
           renderAuth();
           return null;
         }).catch(function () {
